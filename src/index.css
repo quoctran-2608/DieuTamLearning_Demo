@@ -1,24 +1,54 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0F2442;
-  --color-brand: #1D5CC6;
-  --color-brand-hover: #1649A1;
-  --color-brand-soft: #EDF4FF;
-  --color-ok: #11704F;
-  --color-ok-soft: #E8F7F0;
-  --color-ok-border: #BCE3D0;
-  --color-warn: #8C5300;
-  --color-warn-soft: #FFF8E8;
-  --color-warn-border: #F2D9A2;
-  --color-danger: #B42336;
-  --color-danger-soft: #FEF0F2;
-  --color-danger-border: #F6C5CC;
+  /* Core Neutral & Academic Canvas (60%) */
+  --color-ink: #0F233F;
   --color-canvas: #F6F8FC;
   --color-surface: #FFFFFF;
   --color-surface-subtle: #F2F6FC;
-  --color-muted: #4B5E78;
-  --color-line: #E1E8F2;
+  --color-muted: #51647D;
+  --color-line: #E2E8F3;
+
+  /* Primary Brand Cobalt (Bài giảng & Trắc nghiệm) */
+  --color-brand: #1D5CC6;
+  --color-brand-hover: #1649A1;
+  --color-brand-soft: #EDF4FF;
+
+  /* Mastery & Practice Emerald (Thực hành & Ghi nhớ) */
+  --color-ok: #0F7655;
+  --color-ok-soft: #E9F8F2;
+  --color-ok-border: #B7E4D3;
+
+  /* Caution & Traps Warm Amber (Bẫy kiến thức & Lưu ý) */
+  --color-warn: #945200;
+  --color-warn-soft: #FFF7E6;
+  --color-warn-border: #F2D69B;
+
+  /* Excluded / Alert Crimson */
+  --color-danger: #B42336;
+  --color-danger-soft: #FEF0F2;
+  --color-danger-border: #F6C5CC;
+
+  /* Purposeful Section Accents (Mindmap, Tóm tắt, Ví dụ, Flashcard, Tài liệu) */
+  --color-teal: #0F766E;
+  --color-teal-soft: #EBFAF7;
+  --color-teal-border: #B5E5DC;
+
+  --color-violet: #6D28D9;
+  --color-violet-soft: #F3EEFF;
+  --color-violet-border: #D6C7FB;
+
+  --color-indigo: #3730A3;
+  --color-indigo-soft: #EEF2FF;
+  --color-indigo-border: #C7D2FE;
+
+  --color-sky: #0369A1;
+  --color-sky-soft: #EEF8FF;
+  --color-sky-border: #BAE2FC;
+
+  --color-parchment: #FAF7F0;
+  --color-parchment-border: #E6DAC4;
+  --color-parchment-ink: #6B4E23;
 
   --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-serif: "Lora", Georgia, Cambria, "Times New Roman", Times, serif;
@@ -62,8 +92,8 @@
 
 .card-elevated {
   box-shadow:
-    0 1px 2px rgba(15, 36, 66, 0.04),
-    0 10px 28px -16px rgba(15, 36, 66, 0.12);
+    0 1px 2px rgba(15, 35, 63, 0.04),
+    0 10px 28px -16px rgba(15, 35, 63, 0.11);
 }
 
 .tabular-nums {

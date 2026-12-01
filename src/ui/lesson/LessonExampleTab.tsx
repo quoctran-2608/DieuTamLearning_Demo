@@ -135,10 +135,10 @@ const WorkedExampleCard: React.FC<{
   return (
     <section className="rounded-2xl border border-line bg-surface card-elevated p-5 sm:p-7 space-y-6">
       <div className="space-y-2">
-        <div className="text-xs font-semibold text-brand">Ví dụ minh họa tương tác (VND nguyên)</div>
+        <div className="text-xs font-semibold text-sky">Ví dụ minh họa tương tác</div>
         <h2 className="text-xl sm:text-2xl font-bold text-ink">{exampleCase.title}</h2>
-        <div className="flex items-start gap-2 rounded-xl border border-line bg-surface-subtle px-4 py-3 text-sm text-muted">
-          <Info className="h-4 w-4 shrink-0 mt-0.5 text-brand" aria-hidden="true" />
+        <div className="flex items-start gap-2 rounded-xl border border-sky-border/80 bg-sky-soft/45 px-4 py-3 text-sm text-ink/85">
+          <Info className="h-4 w-4 shrink-0 mt-0.5 text-sky" aria-hidden="true" />
           <span>
             <strong className="font-semibold text-ink">Giả định:</strong> {exampleCase.assumptions}
           </span>
@@ -171,15 +171,15 @@ const WorkedExampleCard: React.FC<{
 
       {/* Interactive Additional Payment Simulator for worked_example variant */}
       {exampleCase.variant.kind === 'additional_payment' && targetRow && (
-        <div className="rounded-2xl border border-brand/25 bg-brand-soft/35 p-4 sm:p-5 space-y-4">
+        <div className="rounded-2xl border border-sky-border bg-sky-soft/45 p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-bold text-ink">
-              <SlidersHorizontal className="h-4 w-4 text-brand shrink-0" aria-hidden="true" />
+              <SlidersHorizontal className="h-4 w-4 text-sky shrink-0" aria-hidden="true" />
               <span>
                 Thử nghiệm nộp thêm cho khoản: {targetRow.label}
               </span>
             </div>
-            <span className="text-sm font-bold text-brand tabular-nums">
+            <span className="text-sm font-bold text-sky tabular-nums">
               Đang nộp thêm: {(additionalVnd / 1_000_000).toLocaleString('vi-VN')} triệu đồng
             </span>
           </div>
@@ -197,7 +197,7 @@ const WorkedExampleCard: React.FC<{
                 step={1}
                 value={additionalVnd / 1_000_000}
                 onChange={(e) => applyMillionsValue(Number(e.target.value))}
-                className="w-full accent-brand h-2.5 cursor-pointer"
+                className="w-full accent-sky h-2.5 cursor-pointer"
               />
               <div className="flex justify-between text-xs text-muted tabular-nums">
                 <span>0 triệu</span>
@@ -247,7 +247,7 @@ const WorkedExampleCard: React.FC<{
               onClick={() => applyMillionsValue(0)}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 additionalVnd === 0
-                  ? 'border-brand bg-brand text-white'
+                  ? 'border-sky bg-sky text-white'
                   : 'border-line bg-surface text-ink hover:bg-surface-subtle'
               }`}
             >
@@ -260,7 +260,7 @@ const WorkedExampleCard: React.FC<{
               onClick={() => applyMillionsValue(variantMillions)}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 additionalVnd === exampleCase.variant.valueVnd
-                  ? 'border-brand bg-brand text-white'
+                  ? 'border-sky bg-sky text-white'
                   : 'border-line bg-surface text-ink hover:bg-surface-subtle'
               }`}
             >
@@ -274,7 +274,7 @@ const WorkedExampleCard: React.FC<{
               onClick={() => applyMillionsValue(maxAdditionalMillions)}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 additionalVnd === maxAdditionalVnd
-                  ? 'border-brand bg-brand text-white'
+                  ? 'border-sky bg-sky text-white'
                   : 'border-line bg-surface text-ink hover:bg-surface-subtle'
               }`}
             >
@@ -411,11 +411,10 @@ const WorkedExampleCard: React.FC<{
                 key={item.reference.id}
                 type="button"
                 onClick={() => onOpenReference(item.reference.id)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-subtle px-3.5 py-2 text-left text-sm font-medium text-ink hover:border-brand/50 hover:bg-brand-soft/60 hover:text-brand transition-colors"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-parchment-border bg-parchment/75 px-3.5 py-2 text-left text-sm font-medium text-ink hover:bg-parchment hover:text-parchment-ink transition-colors"
               >
-                <FileText className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                <FileText className="h-4 w-4 shrink-0 text-parchment-ink" aria-hidden="true" />
                 <span>{item.reference.locator}</span>
-                <span className="text-xs text-muted font-normal">({item.kindLabel})</span>
               </button>
             ))}
           </div>

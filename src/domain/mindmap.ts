@@ -1,16 +1,18 @@
 import type { LessonPackage, LessonTabId } from '../content/types';
 import { evaluateCaseRows, formatVndMillions } from './debt';
 
-export type MindmapAccent = 'brand' | 'ok' | 'warn' | 'slate';
+export type MindmapAccent = 'brand' | 'teal' | 'ok' | 'warn' | 'violet';
 
 export interface MindmapLeafItem {
   id: string;
   label: string;
+  shortLabel: string;
   detail?: string;
 }
 
 export interface MindmapBranch {
   id: string;
+  side: 'left' | 'right';
   orderLabel: string;
   title: string;
   subtitle: string;
@@ -51,6 +53,14 @@ function stripMarkdownFormatting(text: string): string {
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .trim();
+}
+
+function truncateClean(text: string, maxLen: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const cut = clean.slice(0, maxLen);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 24 ? cut.slice(0, lastSpace) : cut).replace(/[.,;:\-–]+$/, '')}…`;
 }
 
 function extractFirstBoldOrSentence(markdown: string): string | null {
@@ -109,15 +119,25 @@ function extractBulletItems(markdown: string): string[] {
 function splitClausesFromMarkdown(markdown: string): string[] {
   const plain = stripMarkdownFormatting(markdown).replace(/\s+/g, ' ').trim();
   if (!plain) return [];
-  const parts = plain
+  return plain
     .split(/;\s+/)
     .map((p) => p.replace(/\.$/, '').trim())
     .filter(Boolean);
-  return parts;
 }
 
 /**
- * Pure presentation model builder: derives an interactive overview mindmap
+ * Extracts concise quoted myth from trap bullets like: “Cứ chưa nộp là nợ” — sai, ...
+ */
+function shortenTrapLabel(trap: string): string {
+  const quoteMatch = /[“"]([^”"]+)[”"]/.exec(trap);
+  if (quoteMatch && quoteMatch[1]) {
+    return `Tránh nhầm: “${truncateClean(quoteMatch[1], 44)}”`;
+  }
+  return truncateClean(trap, 52);
+}
+
+/**
+ * Pure presentation model builder: derives a visual radial mindmap
  * strictly from the validated LessonPackage without inventing any legal facts.
  */
 export function buildLessonMindmapModel(lesson: LessonPackage): LessonMindmapModel {
@@ -131,45 +151,43 @@ export function buildLessonMindmapModel(lesson: LessonPackage): LessonMindmapMod
 
   const branches: MindmapBranch[] = [];
 
-  // Branch 1: Objectives & Legal Scope (derived from s02, s03, lesson.scope)
+  // LEFT 1: Mục tiêu & Căn cứ pháp lý (s02, s03)
   const objectiveClauses = s02 ? splitClausesFromMarkdown(s02.markdown) : [];
   const scopeItems: MindmapLeafItem[] = [];
   if (s02 && objectiveClauses.length > 0) {
     objectiveClauses.slice(0, 3).forEach((clause, idx) => {
+      const cleaned = clause.replace(/^Sau bài này,\s*/i, '');
+      const capitalized = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
       scopeItems.push({
         id: `obj-${idx}`,
-        label: clause,
+        label: capitalized,
+        shortLabel: truncateClean(capitalized, 50),
       });
     });
   } else if (s01) {
+    const first = extractFirstBoldOrSentence(s01.markdown) ?? s01.title;
     scopeItems.push({
       id: 'ctx-0',
-      label: s01.title,
-      detail: extractFirstBoldOrSentence(s01.markdown) ?? undefined,
-    });
-  }
-  if (s03) {
-    scopeItems.push({
-      id: 'legal-scope',
-      label: lesson.scope,
-      detail: `${s03.refs.length} căn cứ pháp lý đối chiếu`,
+      label: first,
+      shortLabel: truncateClean(first, 50),
     });
   }
 
   branches.push({
     id: 'branch-scope',
+    side: 'left',
     orderLabel: '01',
-    title: s02 ? s02.title : 'Phạm vi & Mục tiêu',
+    title: s02 ? s02.title : 'Mục tiêu & Phạm vi',
     subtitle: lesson.scope,
     accent: 'brand',
     items: scopeItems,
     targetSectionId: s02 ? s02.id : lesson.sections[0]?.id,
     targetTab: 'tra-cuu',
-    targetTabLabel: 'Xem căn cứ pháp lý',
+    targetTabLabel: 'Xem tài liệu tham khảo',
     refIds: (s03?.refs ?? s02?.refs ?? []).slice(0, 4),
   });
 
-  // Branch 2: Core Concept Classification (derived from s04 table or headings)
+  // LEFT 2: Phân loại khái niệm cốt lõi (s04 table)
   if (s04) {
     const tableRows = extractTableFirstColumnRows(s04.markdown);
     const conceptItems: MindmapLeafItem[] =
@@ -177,44 +195,46 @@ export function buildLessonMindmapModel(lesson: LessonPackage): LessonMindmapMod
         ? tableRows.slice(0, 4).map((row, idx) => ({
             id: `concept-${idx}`,
             label: row.label,
+            shortLabel: truncateClean(row.label, 46),
             detail: row.detail,
           }))
         : [
             {
               id: 'concept-summary',
               label: extractFirstBoldOrSentence(s04.markdown) ?? s04.title,
+              shortLabel: truncateClean(extractFirstBoldOrSentence(s04.markdown) ?? s04.title, 46),
             },
           ];
 
     branches.push({
       id: 'branch-concepts',
+      side: 'left',
       orderLabel: '02',
-      title: s04.title,
-      subtitle:
-        tableRows.length > 0
-          ? `${tableRows.length} nhóm khái niệm trong bài`
-          : 'Hệ thống khái niệm trọng tâm',
-      accent: 'brand',
+      title: tableRows.length > 0 ? `${tableRows.length} nhóm khái niệm` : s04.title,
+      subtitle: s04.title,
+      accent: 'teal',
       items: conceptItems,
       targetSectionId: s04.id,
       targetTab: 'bai-giang',
-      targetTabLabel: 'Đọc phần 04',
+      targetTabLabel: 'Đọc phần giải thích',
       refIds: s04.refs.slice(0, 4),
     });
   }
 
-  // Branch 3: Decision Filter / Diagram (derived strictly from lesson.diagram)
+  // RIGHT 1: Bộ lọc quyết định (lesson.diagram)
   if (lesson.diagram && lesson.diagram.steps.length > 0) {
     branches.push({
       id: 'branch-diagram',
+      side: 'right',
       orderLabel: '03',
       title: lesson.diagram.title,
       subtitle: `${lesson.diagram.steps.length} bước kiểm tra lần lượt`,
       accent: 'ok',
       items: lesson.diagram.steps.map((step, idx) => ({
         id: `gate-${step.id}`,
-        label: `Cửa ${String(idx + 1).padStart(2, '0')}: ${step.question}`,
-        detail: `Có: ${step.yes} · Không: ${step.no}`,
+        label: `Cửa ${idx + 1}: ${step.question}`,
+        shortLabel: `Cửa ${idx + 1}: ${truncateClean(step.question, 42)}`,
+        detail: `Có → ${step.yes} · Không → ${step.no}`,
       })),
       targetSectionId: sectionById.get('s05')?.id,
       targetTab: 'so-do',
@@ -223,35 +243,39 @@ export function buildLessonMindmapModel(lesson: LessonPackage): LessonMindmapMod
     });
   }
 
-  // Branch 4: Worked Example & Knowledge Traps (derived from lesson.cases worked_example + s07)
+  // RIGHT 2: Ví dụ & Bẫy kiến thức (worked_example + s07)
   const workedCase = lesson.cases.find((c) => c.mode === 'worked_example');
   const trapItems = s07 ? extractBulletItems(s07.markdown) : [];
   const appliedItems: MindmapLeafItem[] = [];
 
   if (workedCase) {
     const summary = evaluateCaseRows(workedCase.rows);
+    const shortCalc = `${formatVndMillions(summary.totalUnpaidVnd)} → ${formatVndMillions(workedCase.expectedDebtVnd)} nợ`;
     appliedItems.push({
       id: `case-${workedCase.id}`,
       label: workedCase.title,
-      detail: `Chưa thanh toán: ${formatVndMillions(summary.totalUnpaidVnd)} → Tiền thuế nợ: ${formatVndMillions(workedCase.expectedDebtVnd)}`,
+      shortLabel: `Ví dụ: ${shortCalc}`,
+      detail: `Chưa thanh toán ${formatVndMillions(summary.totalUnpaidVnd)}, tiền thuế nợ ${formatVndMillions(workedCase.expectedDebtVnd)}`,
     });
   }
   trapItems.slice(0, 3).forEach((trap, idx) => {
     appliedItems.push({
       id: `trap-${idx}`,
       label: trap,
+      shortLabel: shortenTrapLabel(trap),
     });
   });
 
   if (appliedItems.length > 0) {
     branches.push({
       id: 'branch-traps',
+      side: 'right',
       orderLabel: '04',
-      title: s07 ? `Ví dụ & ${s07.title}` : 'Ví dụ & Lưu ý quan trọng',
+      title: s07 ? `Ví dụ & ${s07.title}` : 'Ví dụ & Lưu ý',
       subtitle:
         trapItems.length > 0
-          ? `${trapItems.length} bẫy sai lầm cần tránh`
-          : 'Áp dụng số liệu giả định học tập',
+          ? `${trapItems.length} lỗi dễ nhầm khi làm bài`
+          : 'Tình huống minh họa có số liệu',
       accent: 'warn',
       items: appliedItems,
       targetSectionId: s07?.id ?? workedCase?.sectionId,
@@ -261,7 +285,7 @@ export function buildLessonMindmapModel(lesson: LessonPackage): LessonMindmapMod
     });
   }
 
-  // Branch 5: Retention, Practice & Spaced Review (derived from s10, flashcards, quiz, practice, review)
+  // RIGHT 3: Ghi nhớ & Thực hành (s10, flashcards, quiz, practice, review)
   const practiceCases = lesson.cases.filter((c) => c.mode === 'practice');
   const retentionItems: MindmapLeafItem[] = [];
   if (s10) {
@@ -270,25 +294,32 @@ export function buildLessonMindmapModel(lesson: LessonPackage): LessonMindmapMod
       retentionItems.push({
         id: 'core-takeaway',
         label: coreLine,
+        shortLabel: truncateClean(coreLine, 48),
       });
     }
   }
   retentionItems.push({
     id: 'active-recall',
-    label: `${lesson.flashcards.length} Flashcard · ${lesson.quiz.length} câu Trắc nghiệm · ${practiceCases.length} tình huống Thực hành`,
-    detail: `Mốc ôn tập: ${lesson.review.intervalDays.map((d) => `D${d}`).join(' · ')}`,
+    label: `${lesson.flashcards.length} thẻ ghi nhớ · ${lesson.quiz.length} câu trắc nghiệm · ${practiceCases.length} tình huống thực hành`,
+    shortLabel: `${lesson.flashcards.length} Flashcard · ${lesson.quiz.length} câu hỏi · ${practiceCases.length} thực hành`,
+  });
+  retentionItems.push({
+    id: 'spaced-review',
+    label: `Ôn tập nhắc lại theo mốc ${lesson.review.intervalDays.map((d) => `Ngày ${d}`).join(', ')}`,
+    shortLabel: `Ôn tập: ${lesson.review.intervalDays.map((d) => `D${d}`).join(' · ')}`,
   });
 
   branches.push({
     id: 'branch-retention',
+    side: 'right',
     orderLabel: String(branches.length + 1).padStart(2, '0'),
-    title: s10 ? `${s10.title} & Luyện tập` : 'Chốt kiến thức & Tự kiểm',
-    subtitle: `Đạt tự kiểm: ≥ ${lesson.review.passScore}/${lesson.review.maxScore} độc lập`,
-    accent: 'slate',
+    title: s10 ? `${s10.title} & Luyện tập` : 'Ghi nhớ & Luyện tập',
+    subtitle: `Đạt tự kiểm từ ${lesson.review.passScore}/${lesson.review.maxScore} câu`,
+    accent: 'violet',
     items: retentionItems,
     targetSectionId: s10?.id,
     targetTab: 'trac-nghiem',
-    targetTabLabel: 'Vào Tự kiểm tra',
+    targetTabLabel: 'Làm bài trắc nghiệm',
     refIds: s10?.refs ?? [],
   });
 
@@ -301,7 +332,7 @@ export function buildLessonMindmapModel(lesson: LessonPackage): LessonMindmapMod
 }
 
 /**
- * Pure presentation helper for the "Tóm tắt nhanh / Học nhanh" strip.
+ * Pure presentation helper for the "Tóm tắt nhanh" strip.
  * Every number and phrase is computed or extracted directly from LessonPackage.
  */
 export function buildLessonQuickSummary(lesson: LessonPackage): LessonQuickSummaryModel {

@@ -773,8 +773,8 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <span className="text-xs font-semibold text-warn whitespace-nowrap">
-              Pilot nội bộ
+            <span className="text-xs font-medium text-parchment-ink whitespace-nowrap">
+              Học thử nội bộ
             </span>
           </div>
         </div>
@@ -835,7 +835,7 @@ export default function App() {
             </nav>
 
             <p className="pt-4 border-t border-line text-xs text-muted leading-relaxed">
-              Pilot nội bộ Diệu Tâm Academy · Xuất bản đang khóa · Không dùng AI trong luồng học.
+              Diệu Tâm Learning · Bản học thử nội bộ.
             </p>
           </div>
         </div>
@@ -890,11 +890,9 @@ export default function App() {
             })}
           </nav>
 
-          <div className="pt-4 border-t border-line px-2 space-y-1.5 text-xs text-muted leading-relaxed">
-            <div className="font-semibold text-warn">Thử nghiệm nội bộ (Pilot)</div>
-            <p>
-              Nguồn pháp lý chưa duyệt chuyên gia; video YouTube mới chưa đối chiếu/duyệt; xuất bản đang khóa.
-            </p>
+          <div className="pt-4 border-t border-line px-2 space-y-1 text-xs text-muted leading-relaxed">
+            <div className="font-semibold text-parchment-ink">Bản học thử nội bộ</div>
+            <p>Học liệu và video đang trong giai đoạn rà soát nội bộ.</p>
           </div>
         </aside>
 
@@ -908,7 +906,7 @@ export default function App() {
           </main>
 
           <footer className="hidden md:block border-t border-line px-6 lg:px-8 py-4 text-xs text-muted">
-            Diệu Tâm Learning · Pilot nội bộ Diệu Tâm Academy · Không sử dụng AI/API trong luồng học · Xuất bản đang khóa.
+            Diệu Tâm Learning · Học để hiểu, hiểu để làm · Bản học thử nội bộ.
           </footer>
         </div>
       </div>

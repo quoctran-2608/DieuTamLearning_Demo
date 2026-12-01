@@ -33,11 +33,11 @@ interface LessonLectureTabProps {
 
 interface SectionRoleStyle {
   kicker: string;
-  boxLabel?: string;
   articleClass: string;
   headerBgClass: string;
   numBadgeClass: string;
   kickerTextClass: string;
+  actionButtonClass: string;
   icon: React.ComponentType<{ className?: string }>;
   companionAction?: {
     tab: LessonTabId;
@@ -48,7 +48,7 @@ interface SectionRoleStyle {
 }
 
 /**
- * Purely structural/pedagogical presentation mapping by standard 10-section slot IDs (s01..s10).
+ * Purposeful multi-accent pedagogical presentation mapping by standard 10-section slot IDs (s01..s10).
  * Never hardcodes legal content or invents prose; falls back cleanly for any custom section ID.
  */
 function getSectionPresentation(sectionId: string): SectionRoleStyle {
@@ -56,114 +56,123 @@ function getSectionPresentation(sectionId: string): SectionRoleStyle {
     case 's01':
       return {
         kicker: 'Tình huống mở đầu',
-        articleClass: 'border-line bg-surface',
-        headerBgClass: 'bg-brand-soft/35 border-b border-line/80',
-        numBadgeClass: 'bg-brand text-white',
-        kickerTextClass: 'text-brand',
+        articleClass: 'border-indigo-border/80 bg-surface',
+        headerBgClass: 'bg-indigo-soft/55 border-b border-indigo-border/60',
+        numBadgeClass: 'bg-indigo text-white',
+        kickerTextClass: 'text-indigo',
+        actionButtonClass: 'bg-indigo text-white hover:bg-indigo/90',
         icon: Lightbulb,
       };
     case 's02':
       return {
         kicker: 'Mục tiêu cần nắm vững',
-        boxLabel: 'Mục tiêu học tập',
-        articleClass: 'border-ok-border bg-ok-soft/30',
-        headerBgClass: 'bg-ok-soft/55 border-b border-ok-border/70',
+        articleClass: 'border-ok-border bg-ok-soft/25',
+        headerBgClass: 'bg-ok-soft/60 border-b border-ok-border/70',
         numBadgeClass: 'bg-ok text-white',
         kickerTextClass: 'text-ok',
+        actionButtonClass: 'bg-ok text-white hover:bg-ok/90',
         icon: Target,
       };
     case 's03':
       return {
-        kicker: 'Box Căn cứ pháp lý',
-        articleClass: 'border-line bg-surface',
-        headerBgClass: 'bg-surface-subtle border-b border-line',
-        numBadgeClass: 'bg-ink text-white',
-        kickerTextClass: 'text-ink',
+        kicker: 'Căn cứ pháp lý',
+        articleClass: 'border-parchment-border bg-parchment/60',
+        headerBgClass: 'bg-parchment border-b border-parchment-border',
+        numBadgeClass: 'bg-parchment-ink text-white',
+        kickerTextClass: 'text-parchment-ink',
+        actionButtonClass: 'bg-parchment-ink text-white hover:bg-parchment-ink/90',
         icon: Scale,
         companionAction: {
           tab: 'tra-cuu',
-          label: 'Mở kho Tra cứu căn cứ',
+          label: 'Mở thư viện tài liệu tham khảo',
         },
       };
     case 's04':
       return {
-        kicker: 'Kiến thức trọng tâm & bảng so sánh',
+        kicker: 'Kiến thức trọng tâm & so sánh',
         articleClass: 'border-line bg-surface',
         headerBgClass: 'bg-surface border-b border-line/70',
         numBadgeClass: 'bg-brand-soft text-brand',
         kickerTextClass: 'text-brand',
+        actionButtonClass: 'bg-brand text-white hover:bg-brand-hover',
         icon: BookOpen,
       };
     case 's05':
       return {
         kicker: 'Tư duy hệ thống',
-        articleClass: 'border-line bg-surface',
-        headerBgClass: 'bg-surface border-b border-line/70',
-        numBadgeClass: 'bg-brand-soft text-brand',
-        kickerTextClass: 'text-brand',
+        articleClass: 'border-violet-border/80 bg-surface',
+        headerBgClass: 'bg-violet-soft/45 border-b border-violet-border/60',
+        numBadgeClass: 'bg-violet text-white',
+        kickerTextClass: 'text-violet',
+        actionButtonClass: 'bg-violet text-white hover:bg-violet/90',
         icon: GitBranch,
         companionAction: {
           tab: 'so-do',
-          label: 'Thử Bộ lọc 3 cửa & Mindmap',
+          label: 'Mở Sơ đồ & Bộ lọc 3 cửa',
         },
       };
     case 's06':
       return {
-        kicker: 'Box Ví dụ minh họa',
-        articleClass: 'border-brand/25 bg-brand-soft/20',
-        headerBgClass: 'bg-brand-soft/55 border-b border-brand/20',
-        numBadgeClass: 'bg-brand text-white',
-        kickerTextClass: 'text-brand',
+        kicker: 'Ví dụ minh họa',
+        articleClass: 'border-sky-border bg-sky-soft/30',
+        headerBgClass: 'bg-sky-soft/75 border-b border-sky-border/80',
+        numBadgeClass: 'bg-sky text-white',
+        kickerTextClass: 'text-sky',
+        actionButtonClass: 'bg-sky text-white hover:bg-sky/90',
         icon: Calculator,
         companionAction: {
           tab: 'vi-du',
-          label: 'Thực nghiệm số liệu ở tab Ví dụ',
+          label: 'Thực nghiệm số liệu ở mục Ví dụ',
         },
       };
     case 's07':
       return {
-        kicker: 'Box Bẫy kiến thức · Cảnh báo sai lầm',
+        kicker: 'Bẫy kiến thức · Dễ nhầm',
         articleClass: 'border-warn-border bg-warn-soft/45',
         headerBgClass: 'bg-warn-soft/85 border-b border-warn-border',
         numBadgeClass: 'bg-warn text-white',
         kickerTextClass: 'text-warn',
+        actionButtonClass: 'bg-warn text-white hover:bg-warn/90',
         icon: AlertTriangle,
       };
     case 's08':
       return {
-        kicker: 'Tình huống tự vận dụng',
-        articleClass: 'border-line bg-surface',
-        headerBgClass: 'bg-surface-subtle border-b border-line',
-        numBadgeClass: 'bg-brand text-white',
-        kickerTextClass: 'text-brand',
+        kicker: 'Tình huống thực hành',
+        articleClass: 'border-ok-border/80 bg-surface',
+        headerBgClass: 'bg-ok-soft/45 border-b border-ok-border/60',
+        numBadgeClass: 'bg-ok text-white',
+        kickerTextClass: 'text-ok',
+        actionButtonClass: 'bg-ok text-white hover:bg-ok/90',
         icon: ClipboardCheck,
         companionAction: {
           tab: 'thuc-hanh',
-          label: 'Làm bài tập tại tab Thực hành',
+          label: 'Làm bài tập Thực hành',
         },
       };
     case 's09':
       return {
-        kicker: 'Tự kiểm tra & ghi nhớ nhanh',
+        kicker: 'Tự kiểm tra & ghi nhớ',
         articleClass: 'border-line bg-surface',
-        headerBgClass: 'bg-surface-subtle border-b border-line',
-        numBadgeClass: 'bg-brand-soft text-brand',
+        headerBgClass: 'bg-brand-soft/40 border-b border-line',
+        numBadgeClass: 'bg-brand text-white',
         kickerTextClass: 'text-brand',
+        actionButtonClass: 'bg-brand text-white hover:bg-brand-hover',
         icon: Layers,
         companionAction: {
           tab: 'trac-nghiem',
-          label: 'Mở phiên Trắc nghiệm',
+          label: 'Làm bài Trắc nghiệm',
           secondaryTab: 'flashcard',
           secondaryLabel: 'Luyện Flashcard',
         },
       };
     case 's10':
       return {
-        kicker: 'Box Ghi nhớ cốt lõi',
+        kicker: 'Ghi nhớ cốt lõi',
         articleClass: 'border-ok-border bg-ok-soft/40',
         headerBgClass: 'bg-ok-soft/80 border-b border-ok-border',
         numBadgeClass: 'bg-ok text-white',
         kickerTextClass: 'text-ok',
+        actionButtonClass: 'bg-ok text-white hover:bg-ok/90',
         icon: BookmarkCheck,
       };
     default:
@@ -173,6 +182,7 @@ function getSectionPresentation(sectionId: string): SectionRoleStyle {
         headerBgClass: 'bg-surface border-b border-line/70',
         numBadgeClass: 'bg-brand-soft text-brand',
         kickerTextClass: 'text-brand',
+        actionButtonClass: 'bg-brand text-white hover:bg-brand-hover',
         icon: BookOpen,
       };
   }
@@ -234,13 +244,13 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
 
   return (
     <div id="lesson-lecture-start" className="scroll-mt-24 space-y-6">
-      {/* Lecture Section Header & Honest Self-Read Progress Bar */}
+      {/* Clean Editorial Lecture Header */}
       <div className="rounded-2xl border border-line bg-surface card-elevated p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand">
               <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Giáo trình điện tử chi tiết · {lesson.sections.length} phần</span>
+              <span>Giáo trình chi tiết · {lesson.sections.length} phần</span>
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-ink">
               Nội dung bài giảng {lesson.id}
@@ -251,11 +261,11 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
             <button
               type="button"
               onClick={() => setShowIntro((v) => !v)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-subtle px-3.5 text-xs sm:text-sm font-medium text-ink hover:bg-brand-soft/60 hover:text-brand transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-parchment-border bg-parchment/75 px-3.5 text-xs sm:text-sm font-medium text-parchment-ink hover:bg-parchment transition-colors whitespace-nowrap shrink-0"
               aria-expanded={showIntro}
             >
-              <Scale className="h-4 w-4 text-brand shrink-0" aria-hidden="true" />
-              <span>{showIntro ? 'Ẩn hồ sơ nguồn' : 'Hồ sơ nguồn & phạm vi'}</span>
+              <Scale className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{showIntro ? 'Ẩn phạm vi bài học' : 'Phạm vi & nguồn'}</span>
               {showIntro ? (
                 <ChevronUp className="h-4 w-4" aria-hidden="true" />
               ) : (
@@ -266,20 +276,20 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
             <button
               type="button"
               onClick={toggleAllSections}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-xs sm:text-sm font-medium text-ink hover:bg-surface-subtle transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-xs sm:text-sm font-medium text-ink hover:bg-surface-subtle transition-colors whitespace-nowrap shrink-0"
             >
-              {allCollapsed ? 'Mở rộng tất cả' : 'Thu gọn tất cả'}
+              {allCollapsed ? 'Mở tất cả' : 'Thu gọn tất cả'}
             </button>
           </div>
         </div>
 
-        {/* Honest self-tracked reading progress bar */}
+        {/* Clean Self-Tracked Reading Progress Bar */}
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
             <span className="tabular-nums font-medium text-ink">
-              Đã đánh dấu đọc: {readSectionIds.length}/{lesson.sections.length} phần
+              Đã học: {readSectionIds.length}/{lesson.sections.length} phần
             </span>
-            <span>Tự theo dõi cá nhân, không tính đạt bài học</span>
+            <span>Tự theo dõi cá nhân</span>
           </div>
           <div
             className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
@@ -287,7 +297,7 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
             aria-valuenow={readSectionIds.length}
             aria-valuemin={0}
             aria-valuemax={lesson.sections.length}
-            aria-label="Số phần bài giảng đã tự đánh dấu đọc"
+            aria-label="Số phần bài giảng đã học"
           >
             <div
               className="h-full rounded-full bg-ok transition-all duration-300"
@@ -342,7 +352,7 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
                   <span className="font-bold text-brand tabular-nums shrink-0">{num}</span>
                   <span className="text-ink truncate flex-1">{sec.title}</span>
                   {isRead && (
-                    <CheckCircle2 className="h-4 w-4 text-ok shrink-0" aria-label="Đã đọc" />
+                    <CheckCircle2 className="h-4 w-4 text-ok shrink-0" aria-label="Đã học" />
                   )}
                 </button>
               );
@@ -351,8 +361,8 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
         )}
       </div>
 
-      {/* 10 Editorial E-Textbook Sections (single-level cards, zero nested box clutter) */}
-      <div className="space-y-6">
+      {/* 10 Purposefully Color-Accented E-Textbook Sections */}
+      <div className="space-y-5">
         {lesson.sections.map((section, idx) => {
           const isCollapsed = Boolean(collapsedIds[section.id]);
           const isRead = readSectionIds.includes(section.id);
@@ -395,7 +405,7 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
                           <span aria-hidden="true" className="text-muted">
                             ·
                           </span>
-                          <span className="text-ok">Đã đánh dấu đọc</span>
+                          <span className="text-ok">Đã học</span>
                         </>
                       )}
                     </div>
@@ -423,7 +433,7 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
 
               {/* Clean Section Reading Body */}
               {!isCollapsed && (
-                <div className="px-5 py-5 sm:px-7 sm:py-6 space-y-6">
+                <div className="px-5 py-5 sm:px-7 sm:py-6 space-y-5">
                   <SafeMarkdown content={section.markdown} />
 
                   {/* Direct companion interactive action where applicable */}
@@ -432,7 +442,7 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectTab(role.companionAction!.tab)}
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0"
+                        className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${role.actionButtonClass}`}
                       >
                         <span>{role.companionAction.label}</span>
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -442,7 +452,7 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
                           <button
                             type="button"
                             onClick={() => onSelectTab(role.companionAction!.secondaryTab!)}
-                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors whitespace-nowrap shrink-0"
+                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-violet-border bg-violet-soft/50 px-4 text-sm font-semibold text-violet hover:bg-violet hover:text-white transition-colors whitespace-nowrap shrink-0"
                           >
                             <span>{role.companionAction.secondaryLabel}</span>
                             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -451,62 +461,54 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
                     </div>
                   )}
 
-                  {/* Section Footer: Inline Legal References + Self-Mark Read */}
-                  <div className="pt-4 border-t border-line/80 flex flex-col gap-4">
-                    {resolvedRefs.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="text-xs font-semibold text-muted">
-                          Căn cứ pháp lý &amp; nguồn đối chiếu (bấm để đọc nhanh bản lưu):
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {resolvedRefs.map((item) => (
-                            <button
-                              key={item.reference.id}
-                              type="button"
-                              onClick={() => onOpenReference(item.reference.id)}
-                              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-left text-xs sm:text-[13px] font-medium text-ink hover:border-brand/50 hover:bg-brand-soft/60 hover:text-brand transition-colors"
-                            >
-                              {item.isAnswerSource ? (
-                                <Lock className="h-3.5 w-3.5 shrink-0 text-warn" aria-hidden="true" />
-                              ) : (
-                                <FileText
-                                  className="h-3.5 w-3.5 shrink-0 text-brand"
-                                  aria-hidden="true"
-                                />
-                              )}
-                              <span>{item.reference.locator}</span>
-                              <span className="text-muted font-normal">
-                                (
-                                {item.isAnswerSource
-                                  ? 'Nguồn đáp án — ẩn mặc định'
-                                  : item.kindLabel}
-                                )
-                              </span>
-                            </button>
-                          ))}
-                        </div>
+                  {/* Clean Section Footer: Inline References + Mark Learned */}
+                  <div className="pt-4 border-t border-line/70 flex flex-wrap items-center justify-between gap-3">
+                    {resolvedRefs.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-medium text-muted mr-1">Căn cứ:</span>
+                        {resolvedRefs.map((item) => (
+                          <button
+                            key={item.reference.id}
+                            type="button"
+                            onClick={() => onOpenReference(item.reference.id)}
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-parchment-border bg-parchment/75 px-2.5 py-1 text-left text-xs font-medium text-ink hover:bg-parchment hover:text-parchment-ink transition-colors"
+                          >
+                            {item.isAnswerSource ? (
+                              <Lock className="h-3.5 w-3.5 shrink-0 text-warn" aria-hidden="true" />
+                            ) : (
+                              <FileText
+                                className="h-3.5 w-3.5 shrink-0 text-parchment-ink"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>{item.reference.locator}</span>
+                            {item.isAnswerSource && (
+                              <span className="text-[11px] font-semibold text-warn">· Đáp án</span>
+                            )}
+                          </button>
+                        ))}
                       </div>
+                    ) : (
+                      <span />
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <button
-                        type="button"
-                        onClick={() => onToggleReadSection(section.id)}
-                        aria-pressed={isRead}
-                        className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                          isRead
-                            ? 'border-ok-border bg-ok-soft text-ok hover:bg-ok-soft/80'
-                            : 'border-line bg-surface text-ink hover:border-brand/40 hover:text-brand'
-                        }`}
-                      >
-                        {isRead ? (
-                          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        ) : (
-                          <Circle className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-                        )}
-                        <span>{isRead ? 'Đã đánh dấu đã đọc' : 'Đánh dấu đã đọc phần này'}</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onToggleReadSection(section.id)}
+                      aria-pressed={isRead}
+                      className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3.5 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        isRead
+                          ? 'border-ok-border bg-ok-soft text-ok hover:bg-ok-soft/80'
+                          : 'border-line bg-surface text-ink hover:border-ok-border hover:text-ok'
+                      }`}
+                    >
+                      {isRead ? (
+                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Circle className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                      )}
+                      <span>{isRead ? 'Đã học phần này' : 'Đánh dấu đã học'}</span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -518,15 +520,15 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
       {/* Guided Next-Step Learning Flow Bar after the 10-part lecture */}
       <section
         aria-label="Lộ trình học tiếp sau khi đọc giáo trình"
-        className="rounded-2xl border border-brand/25 bg-brand-soft/45 p-5 sm:p-6 space-y-4"
+        className="rounded-2xl border border-brand/25 bg-gradient-to-br from-surface via-surface to-brand-soft/55 p-5 sm:p-6 space-y-4"
       >
         <div className="space-y-1">
-          <div className="text-xs font-semibold text-brand">Bước tiếp theo trong bài {lesson.id}</div>
+          <div className="text-xs font-semibold text-brand">Bước tiếp theo</div>
           <h3 className="text-lg font-bold text-ink">
-            Chuyển từ hiểu lý thuyết sang thực hành &amp; tự kiểm tra
+            Củng cố kiến thức bằng ví dụ, flashcard và bài tập
           </h3>
           <p className="text-sm text-muted">
-            Thử chạy lại tình huống số liệu, lật flashcard ghi nhớ nhanh, rồi làm bài trắc nghiệm và tình huống thực hành độc lập.
+            Thử chạy lại số liệu thực tế, lật nhanh bộ flashcard rồi tự kiểm tra để ghi nhớ chắc chắn hơn.
           </p>
         </div>
 
@@ -534,17 +536,17 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('vi-du')}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:border-brand/40 hover:text-brand transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sky-border bg-sky-soft/60 px-4 text-sm font-semibold text-sky hover:bg-sky hover:text-white transition-colors"
           >
-            <Calculator className="h-4 w-4 text-brand" aria-hidden="true" />
+            <Calculator className="h-4 w-4" aria-hidden="true" />
             <span>Ví dụ tương tác</span>
           </button>
           <button
             type="button"
             onClick={() => onSelectTab('flashcard')}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:border-brand/40 hover:text-brand transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-violet-border bg-violet-soft/60 px-4 text-sm font-semibold text-violet hover:bg-violet hover:text-white transition-colors"
           >
-            <Layers className="h-4 w-4 text-brand" aria-hidden="true" />
+            <Layers className="h-4 w-4" aria-hidden="true" />
             <span>Flashcard ({lesson.flashcards.length})</span>
           </button>
           <button
@@ -559,7 +561,7 @@ export const LessonLectureTab: React.FC<LessonLectureTabProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('thuc-hanh')}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:border-brand/40 hover:text-brand transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-ok-border bg-ok-soft/60 px-4 text-sm font-semibold text-ok hover:bg-ok hover:text-white transition-colors"
           >
             <span>Làm Thực hành</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

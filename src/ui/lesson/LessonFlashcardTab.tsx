@@ -93,8 +93,8 @@ export const LessonFlashcardTab: React.FC<LessonFlashcardTabProps> = ({
       <section className="rounded-2xl border border-line bg-surface card-elevated p-5 sm:p-7 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <div className="text-xs font-semibold text-brand">
-              Luyện nhớ chủ động · Xếp ưu tiên thẻ “Chưa nhớ” lên trước
+            <div className="text-xs font-semibold text-violet">
+              Luyện nhớ chủ động · Ưu tiên thẻ chưa nhớ lên trước
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-ink">
               Thẻ ghi nhớ ({currentIndex + 1}/{orderedCards.length})
@@ -119,10 +119,10 @@ export const LessonFlashcardTab: React.FC<LessonFlashcardTabProps> = ({
         </div>
 
         {/* Active Card Surface — Back ONLY mounts/renders after explicit flip action */}
-        <div className="rounded-2xl border border-line bg-surface-subtle p-6 sm:p-8 space-y-6">
+        <div className="rounded-2xl border border-violet-border bg-gradient-to-br from-surface via-surface to-violet-soft/55 p-6 sm:p-8 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-            <span className="font-mono font-semibold text-brand">
-              Thẻ {currentCard.id} ({currentIndex + 1}/{orderedCards.length})
+            <span className="font-semibold text-violet">
+              Thẻ {currentIndex + 1}/{orderedCards.length}
             </span>
             {currentRating && (
               <span
@@ -152,16 +152,16 @@ export const LessonFlashcardTab: React.FC<LessonFlashcardTabProps> = ({
               <button
                 type="button"
                 onClick={() => setIsFlipped(true)}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-brand px-5 text-sm sm:text-base font-semibold text-white hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-violet px-5 text-sm sm:text-base font-semibold text-white hover:bg-violet/90 transition-colors whitespace-nowrap shrink-0"
               >
                 <Eye className="h-4 w-4" aria-hidden="true" />
-                <span>Lật xem đáp án mặt sau</span>
+                <span>Lật xem đáp án</span>
               </button>
             </div>
           ) : (
-            <div className="space-y-5 pt-4 border-t border-line">
-              <div className="rounded-xl border border-ok/25 bg-surface p-4 sm:p-5 space-y-2">
-                <div className="text-xs font-semibold text-ok">Đáp án mặt sau (từ gói dữ liệu)</div>
+            <div className="space-y-5 pt-4 border-t border-violet-border/70">
+              <div className="rounded-xl border border-ok-border bg-surface p-4 sm:p-5 space-y-2">
+                <div className="text-xs font-semibold text-ok">Đáp án</div>
                 <p className="text-base sm:text-[17px] leading-relaxed text-ink">
                   {currentCard.back}
                 </p>
@@ -177,11 +177,10 @@ export const LessonFlashcardTab: React.FC<LessonFlashcardTabProps> = ({
                         key={item.reference.id}
                         type="button"
                         onClick={() => onOpenReference(item.reference.id)}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-left text-xs sm:text-sm font-medium text-ink hover:border-brand/50 hover:text-brand transition-colors"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-parchment-border bg-parchment/75 px-3 py-1.5 text-left text-xs sm:text-sm font-medium text-ink hover:bg-parchment hover:text-parchment-ink transition-colors"
                       >
-                        <FileText className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-parchment-ink" aria-hidden="true" />
                         <span>{item.reference.locator}</span>
-                        <span className="text-muted font-normal">({item.kindLabel})</span>
                       </button>
                     ))}
                   </div>
@@ -238,12 +237,12 @@ export const LessonFlashcardTab: React.FC<LessonFlashcardTabProps> = ({
                   aria-current={isActive ? 'true' : undefined}
                   className={`min-h-[40px] min-w-[40px] rounded-xl text-xs font-bold tabular-nums transition-colors ${
                     isActive
-                      ? 'bg-brand text-white'
+                      ? 'bg-violet text-white'
                       : r === 'remembered'
                       ? 'border border-ok/35 bg-ok-soft text-ok'
                       : r === 'needs_review'
                       ? 'border border-warn-border bg-warn-soft text-warn'
-                      : 'border border-line bg-surface-subtle text-ink hover:bg-brand-soft/50'
+                      : 'border border-line bg-surface-subtle text-ink hover:bg-violet-soft/60'
                   }`}
                 >
                   {idx + 1}

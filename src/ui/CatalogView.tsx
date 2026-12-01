@@ -24,19 +24,19 @@ const AVAILABILITY_META: Record<
   }
 > = {
   pilot_package: {
-    label: 'Khả dụng (Mở học ngay)',
+    label: 'Sẵn sàng học',
     textClass: 'text-ok font-semibold',
     numClass: 'bg-brand text-white',
     icon: CheckCircle2,
   },
   draft_source_only: {
-    label: 'Đã có bài giảng gốc · Chưa đóng gói',
+    label: 'Đang biên tập',
     textClass: 'text-warn font-semibold',
     numClass: 'bg-warn-soft text-warn border border-warn-border',
     icon: FileEdit,
   },
   planned: {
-    label: 'Đang chuẩn bị',
+    label: 'Sắp mở',
     textClass: 'text-muted font-medium',
     numClass: 'bg-surface-subtle text-muted border border-line',
     icon: Clock,
@@ -98,13 +98,13 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         <p className="text-sm sm:text-[15px] text-muted tabular-nums">
           Tổng {stats.total} bài (Phần {stats.modules[0]}–{stats.modules[stats.modules.length - 1]})
           <span aria-hidden="true"> · </span>
-          <span className="text-ok font-semibold">{stats.pilotPackage} khả dụng</span>
+          <span className="text-ok font-semibold">{stats.pilotPackage} sẵn sàng học</span>
           <span aria-hidden="true"> · </span>
           <span className="text-warn font-semibold">
-            {stats.draftSourceOnly} đã có bài giảng chưa đóng gói
+            {stats.draftSourceOnly} đang biên tập
           </span>
           <span aria-hidden="true"> · </span>
-          <span>{stats.planned} đang chuẩn bị</span>
+          <span>{stats.planned} sắp mở</span>
         </p>
       </header>
 
@@ -182,10 +182,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           >
             {(
               [
-                { value: 'ALL', label: 'Mọi trạng thái' },
-                { value: 'pilot_package', label: 'Khả dụng' },
-                { value: 'draft_source_only', label: 'Chưa đóng gói' },
-                { value: 'planned', label: 'Đang chuẩn bị' },
+                { value: 'ALL', label: 'Tất cả' },
+                { value: 'pilot_package', label: 'Sẵn sàng học' },
+                { value: 'draft_source_only', label: 'Đang biên tập' },
+                { value: 'planned', label: 'Sắp mở' },
               ] as const
             ).map((opt) => {
               const active = selectedAvailability === opt.value;
@@ -312,7 +312,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           </button>
                         ) : (
                           <span className="inline-block text-xs text-muted">
-                            Chưa có gói dữ liệu để mở
+                            Chưa mở học
                           </span>
                         )}
                       </div>

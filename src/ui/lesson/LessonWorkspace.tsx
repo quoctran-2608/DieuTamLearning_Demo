@@ -6,6 +6,7 @@ import {
   Calculator,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   ClipboardCheck,
   FileText,
@@ -49,16 +50,72 @@ export const LESSON_TABS: ReadonlyArray<{
   id: LessonTabId;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  iconColorClass: string;
+  activeBgClass: string;
 }> = [
-  { id: 'bai-giang', label: 'Bài học', icon: BookOpen },
-  { id: 'video', label: 'Video', icon: PlayCircle },
-  { id: 'so-do', label: 'Sơ đồ', icon: GitBranch },
-  { id: 'vi-du', label: 'Ví dụ', icon: Calculator },
-  { id: 'flashcard', label: 'Flashcard', icon: Layers },
-  { id: 'trac-nghiem', label: 'Trắc nghiệm', icon: ClipboardCheck },
-  { id: 'thuc-hanh', label: 'Thực hành', icon: PenLine },
-  { id: 'on-tap', label: 'Ôn tập', icon: CalendarClock },
-  { id: 'tra-cuu', label: 'Tra cứu', icon: FileText },
+  {
+    id: 'bai-giang',
+    label: 'Bài học',
+    icon: BookOpen,
+    iconColorClass: 'text-brand',
+    activeBgClass: 'bg-brand text-white',
+  },
+  {
+    id: 'video',
+    label: 'Video',
+    icon: PlayCircle,
+    iconColorClass: 'text-indigo',
+    activeBgClass: 'bg-indigo text-white',
+  },
+  {
+    id: 'so-do',
+    label: 'Sơ đồ',
+    icon: GitBranch,
+    iconColorClass: 'text-violet',
+    activeBgClass: 'bg-violet text-white',
+  },
+  {
+    id: 'vi-du',
+    label: 'Ví dụ',
+    icon: Calculator,
+    iconColorClass: 'text-sky',
+    activeBgClass: 'bg-sky text-white',
+  },
+  {
+    id: 'flashcard',
+    label: 'Flashcard',
+    icon: Layers,
+    iconColorClass: 'text-violet',
+    activeBgClass: 'bg-violet text-white',
+  },
+  {
+    id: 'trac-nghiem',
+    label: 'Trắc nghiệm',
+    icon: ClipboardCheck,
+    iconColorClass: 'text-brand',
+    activeBgClass: 'bg-brand text-white',
+  },
+  {
+    id: 'thuc-hanh',
+    label: 'Thực hành',
+    icon: PenLine,
+    iconColorClass: 'text-ok',
+    activeBgClass: 'bg-ok text-white',
+  },
+  {
+    id: 'on-tap',
+    label: 'Ôn tập',
+    icon: CalendarClock,
+    iconColorClass: 'text-teal',
+    activeBgClass: 'bg-teal text-white',
+  },
+  {
+    id: 'tra-cuu',
+    label: 'Tra cứu',
+    icon: FileText,
+    iconColorClass: 'text-parchment-ink',
+    activeBgClass: 'bg-parchment-ink text-white',
+  },
 ];
 
 interface LessonWorkspaceProps {
@@ -329,10 +386,15 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     (c) => studyRecord.flashcardRatings[c.id] === 'remembered'
   ).length;
 
+  const readPct =
+    lesson.sections.length > 0
+      ? Math.round((studyRecord.readSectionIds.length / lesson.sections.length) * 100)
+      : 0;
+
   return (
     <div className="space-y-6">
-      {/* Editorial Lesson Header */}
-      <header className="space-y-4">
+      {/* Clean Student-First Lesson Header */}
+      <header className="space-y-3.5">
         <nav
           aria-label="Đường dẫn bài học"
           className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm text-muted"
@@ -351,33 +413,30 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
         </nav>
 
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-          <div className="space-y-2 min-w-0">
+          <div className="space-y-1.5 min-w-0">
             <h1 className="font-editorial text-[26px] sm:text-[34px] font-bold leading-[1.2] tracking-tight text-ink">
               {lesson.title}
             </h1>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-[14.5px] text-muted">
+            <p className="text-xs sm:text-[14.5px] text-muted">
               <span className="font-medium text-ink/90">{lesson.scope}</span>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true"> · </span>
               <span>Đối chiếu ngày {formatIsoDateVi(lesson.legalAsOf)}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono text-xs">
-                v{lesson.contentVersion} / gói v{lesson.packageVersion}
-              </span>
-            </div>
+            </p>
           </div>
 
           {!isShowingActiveAttemptScreen && (
             <button
               type="button"
               onClick={() => onSelectTab('tra-cuu')}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-brand hover:border-brand/40 hover:bg-brand-soft/60 transition-colors whitespace-nowrap shrink-0 self-start"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-parchment-border bg-parchment/80 px-4 text-sm font-semibold text-parchment-ink hover:bg-parchment transition-colors whitespace-nowrap shrink-0 self-start"
             >
               <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Tra cứu căn cứ pháp lý</span>
+              <span>Tài liệu &amp; Căn cứ</span>
             </button>
           )}
         </div>
 
+        {/* Calm collapsible internal pilot disclosure */}
         <PilotBanner governance={governance} legalAsOf={lesson.legalAsOf} compact />
 
         {/* Banner when learner has an assisted active draft while consulting help */}
@@ -418,7 +477,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               onClick={onOpenSettings}
               className="inline-flex min-h-[38px] items-center rounded-lg border border-danger/40 bg-surface px-3 text-xs font-semibold text-danger hover:bg-danger hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              Kiểm tra / Xuất bản lỗi trong Cài đặt
+              Kiểm tra trong Cài đặt
             </button>
           </div>
         )}
@@ -434,7 +493,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
         )}
       </header>
 
-      {/* Lesson Tab Navigation Bar (sticky on tablet/desktop; scrolls cleanly on mobile to respect 15% sticky cap) */}
+      {/* Purposefully Color-Accented Lesson Tab Navigation Bar */}
       <div className="md:sticky md:top-[52px] xl:top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2.5 bg-canvas/95 md:backdrop-blur-xs border-y border-line/80">
         <div className="overflow-x-auto no-scrollbar">
           <div
@@ -464,13 +523,16 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
                   className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     isSelected
-                      ? 'bg-brand text-white shadow-xs'
+                      ? `${tab.activeBgClass} shadow-xs`
                       : isActiveLockedTab
                       ? 'border border-brand bg-brand-soft text-brand'
-                      : 'border border-transparent bg-surface text-ink hover:border-line hover:text-brand'
+                      : 'border border-transparent bg-surface text-ink hover:border-line hover:bg-surface-subtle'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${isSelected ? 'text-white' : tab.iconColorClass}`}
+                    aria-hidden="true"
+                  />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -487,47 +549,40 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
           aria-labelledby={`tab-${effectiveTab}`}
           className="min-w-0"
         >
-          {/* PRIMARY LESSON VIEW: Video-First -> Quick Summary -> Interactive Mindmap -> 10-Part E-Textbook Lecture */}
+          {/* PRIMARY LESSON VIEW: Video-First -> Quick Summary (Warm Teal) -> Visual Radial Mindmap -> 10-Part Lecture */}
           {effectiveTab === 'bai-giang' && !isShowingActiveAttemptScreen && (
             <div className="space-y-6">
-              {/* Quick-Jump Learning Path Strip */}
+              {/* Minimal Quick-Jump Strip */}
               <nav
-                aria-label="Lối tắt các phần trong bài học"
+                aria-label="Đi nhanh trong bài học"
                 className="flex flex-wrap items-center gap-2 text-xs sm:text-sm"
               >
-                <span className="font-semibold text-muted mr-1">Đi nhanh tới:</span>
+                <span className="font-medium text-muted mr-0.5">Chuyển nhanh:</span>
                 {lesson.video && (
                   <button
                     type="button"
                     onClick={() => scrollToAnchor('lesson-hero-video')}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-medium text-ink hover:border-brand/40 hover:text-brand transition-colors"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-medium text-ink hover:border-indigo-border hover:text-indigo transition-colors"
                   >
-                    <PlayCircle className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-                    <span>Video bài học</span>
+                    <PlayCircle className="h-3.5 w-3.5 text-indigo" aria-hidden="true" />
+                    <span>Video</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => scrollToAnchor('lesson-quick-summary')}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-medium text-ink hover:border-brand/40 hover:text-brand transition-colors"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-medium text-ink hover:border-teal-border hover:text-teal transition-colors"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                  <Sparkles className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
                   <span>Tóm tắt nhanh</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => scrollToAnchor('lesson-mindmap-overview')}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-medium text-ink hover:border-brand/40 hover:text-brand transition-colors"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-medium text-ink hover:border-violet-border hover:text-violet transition-colors"
                 >
-                  <Network className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                  <Network className="h-3.5 w-3.5 text-violet" aria-hidden="true" />
                   <span>Mindmap</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleJumpToSection('s02')}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-medium text-ink hover:border-brand/40 hover:text-brand transition-colors"
-                >
-                  <span>Mục tiêu</span>
                 </button>
                 <button
                   type="button"
@@ -535,11 +590,11 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-medium text-ink hover:border-brand/40 hover:text-brand transition-colors"
                 >
                   <BookOpen className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-                  <span>Bài giảng 10 phần</span>
+                  <span>Bài giảng</span>
                 </button>
               </nav>
 
-              {/* 1. VIDEO-FIRST HERO ENTRY POINT */}
+              {/* 1. AUTHENTIC VIDEO-FIRST HERO */}
               <LessonVideoTab
                 lesson={lesson}
                 videoMarkedWatched={studyRecord.videoMarkedWatched}
@@ -548,34 +603,32 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 variant="hero"
               />
 
-              {/* 2. QUICK STUDY SUMMARY STRIP (derived 100% strictly from LessonPackage) */}
+              {/* 2. WARM TEAL QUICK SUMMARY (100% derived from LessonPackage) */}
               <section
                 id="lesson-quick-summary"
                 aria-label="Tóm tắt nhanh bài học"
-                className="scroll-mt-24 rounded-2xl border border-line bg-surface card-elevated p-5 sm:p-6 space-y-5"
+                className="scroll-mt-24 rounded-2xl border border-teal-border bg-gradient-to-br from-surface via-surface to-teal-soft/55 card-elevated p-5 sm:p-6 space-y-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-0.5">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal">
                       <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Bước 2 · Tóm tắt nhanh / Học nhanh</span>
+                      <span>Tóm tắt nhanh</span>
                     </div>
                     <h2 className="text-lg sm:text-xl font-bold text-ink">
-                      Cốt lõi cần nắm trong 60 giây
+                      Nắm nhanh ý chính trong 60 giây
                     </h2>
                   </div>
 
-                  <span className="text-xs font-semibold text-muted">
-                    Ôn tập: {quickSummary.reviewIntervalsLabel}
+                  <span className="text-xs font-medium text-teal">
+                    Lịch ôn: {quickSummary.reviewIntervalsLabel}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {/* Core Takeaway (verbatim from s10) */}
-                  <div className="rounded-xl bg-ok-soft/45 border border-ok-border/80 p-4 space-y-1.5">
-                    <div className="text-xs font-bold uppercase tracking-wide text-ok">
-                      Chốt cốt lõi
-                    </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  {/* Core Takeaway (Emerald) */}
+                  <div className="rounded-xl bg-ok-soft/55 border border-ok-border/80 p-4 space-y-1.5">
+                    <div className="text-xs font-bold text-ok">Cốt lõi cần nhớ</div>
                     <p className="text-sm font-semibold text-ink leading-relaxed">
                       {quickSummary.coreTakeaway ?? lesson.title}
                     </p>
@@ -584,38 +637,34 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                       onClick={() => handleJumpToSection('s10')}
                       className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-ok hover:underline"
                     >
-                      <span>Xem mục 10</span>
+                      <span>Đọc phần chốt</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
 
-                  {/* Decision Filter (derived from lesson.diagram) */}
+                  {/* Decision Filter (Teal) */}
                   {quickSummary.diagramTitle && (
-                    <div className="rounded-xl bg-brand-soft/45 border border-brand/20 p-4 space-y-1.5">
-                      <div className="text-xs font-bold uppercase tracking-wide text-brand">
-                        Công cụ phân loại
-                      </div>
+                    <div className="rounded-xl bg-teal-soft/55 border border-teal-border/80 p-4 space-y-1.5">
+                      <div className="text-xs font-bold text-teal">Cách phân loại nhanh</div>
                       <p className="text-sm font-semibold text-ink leading-relaxed">
                         {quickSummary.diagramTitle} ({quickSummary.diagramStepCount} bước kiểm tra lần lượt)
                       </p>
                       <button
                         type="button"
                         onClick={() => onSelectTab('so-do')}
-                        className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-brand hover:underline"
+                        className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-teal hover:underline"
                       >
-                        <span>Thử bộ lọc tương tác</span>
+                        <span>Mở sơ đồ tương tác</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   )}
 
-                  {/* Worked Example Contrast (computed dynamically from lesson.cases) */}
+                  {/* Worked Example Contrast (Sky Blue) */}
                   {quickSummary.workedExampleTotalUnpaidLabel &&
                     quickSummary.workedExampleDebtLabel && (
-                      <div className="rounded-xl bg-surface-subtle border border-line p-4 space-y-1.5">
-                        <div className="text-xs font-bold uppercase tracking-wide text-muted">
-                          Ví dụ minh họa
-                        </div>
+                      <div className="rounded-xl bg-sky-soft/60 border border-sky-border/80 p-4 space-y-1.5">
+                        <div className="text-xs font-bold text-sky">Ví dụ số liệu</div>
                         <div className="flex items-baseline gap-2 flex-wrap tabular-nums">
                           <span className="text-sm font-semibold text-muted line-through decoration-danger/60">
                             {quickSummary.workedExampleTotalUnpaidLabel}
@@ -628,12 +677,12 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                           </span>
                         </div>
                         <p className="text-xs text-muted">
-                          Loại {quickSummary.workedExampleExcludedCount} khoản không qua đủ bộ lọc.
+                          Loại {quickSummary.workedExampleExcludedCount} khoản chưa đủ điều kiện.
                         </p>
                         <button
                           type="button"
                           onClick={() => onSelectTab('vi-du')}
-                          className="inline-flex items-center gap-1 pt-0.5 text-xs font-semibold text-brand hover:underline"
+                          className="inline-flex items-center gap-1 pt-0.5 text-xs font-semibold text-sky hover:underline"
                         >
                           <span>Thử thay đổi số liệu</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -642,21 +691,21 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     )}
                 </div>
 
-                {/* Fast Action Row */}
-                <div className="pt-3 border-t border-line flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-                  <span className="text-muted font-medium">Luyện tập nhanh:</span>
+                {/* Color-Accented Quick Practice Row */}
+                <div className="pt-3 border-t border-teal-border/60 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                  <span className="text-muted font-medium">Luyện tập ngay:</span>
                   <button
                     type="button"
                     onClick={() => onSelectTab('flashcard')}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-semibold text-ink hover:border-brand/40 hover:text-brand transition-colors"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-violet-border/80 bg-surface px-3 font-semibold text-ink hover:bg-violet-soft/60 hover:text-violet transition-colors"
                   >
-                    <Layers className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                    <Layers className="h-3.5 w-3.5 text-violet" aria-hidden="true" />
                     <span>{quickSummary.flashcardCount} Flashcard</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectTab('trac-nghiem')}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-semibold text-ink hover:border-brand/40 hover:text-brand transition-colors"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-brand/25 bg-surface px-3 font-semibold text-ink hover:bg-brand-soft/70 hover:text-brand transition-colors"
                   >
                     <ClipboardCheck className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                     <span>{quickSummary.quizCount} câu Trắc nghiệm</span>
@@ -664,15 +713,15 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectTab('thuc-hanh')}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 font-semibold text-ink hover:border-brand/40 hover:text-brand transition-colors"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-ok-border/80 bg-surface px-3 font-semibold text-ink hover:bg-ok-soft/70 hover:text-ok transition-colors"
                   >
-                    <PenLine className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                    <PenLine className="h-3.5 w-3.5 text-ok" aria-hidden="true" />
                     <span>{quickSummary.practiceCount} bài Thực hành</span>
                   </button>
                 </div>
               </section>
 
-              {/* 3. INTERACTIVE LESSON MINDMAP OVERVIEW */}
+              {/* 3. TRUE VISUAL RADIAL MINDMAP OVERVIEW */}
               <div id="lesson-mindmap-overview" className="scroll-mt-24">
                 <LessonMindmap
                   lesson={lesson}
@@ -780,30 +829,30 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
           )}
         </div>
 
-        {/* Right Panel: Học tiếp (hides study hints/outline while inside unsubmitted quiz/practice) */}
-        <aside aria-label="Bảng điều hướng học tiếp" className="space-y-5 xl:sticky xl:top-20">
+        {/* Simplified Right Sidebar (hides study hints/outline while inside unsubmitted quiz/practice) */}
+        <aside aria-label="Bảng điều hướng học tiếp" className="space-y-4 xl:sticky xl:top-20">
           {isShowingActiveAttemptScreen ? (
             <div className="rounded-2xl border border-brand/30 bg-surface card-elevated p-5 space-y-3">
               <div className="flex items-center gap-2 text-brand font-bold text-base">
                 <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Chế độ tự kiểm tra</span>
+                <span>Đang tự kiểm tra</span>
               </div>
               <p className="text-sm text-muted leading-relaxed">
-                Video, Mindmap, mục lục bài giảng và căn cứ đáp án đang được tạm ẩn trên giao diện để bạn tự làm độc lập.
+                Video, Mindmap, mục lục bài giảng và căn cứ đáp án đang được tạm ẩn để bạn tự làm độc lập.
               </p>
               <p className="text-xs text-muted leading-relaxed">
                 {activeDraftLock?.assisted
-                  ? 'Lượt này đã ghi nhận Có trợ giúp (assisted). Bạn có thể chuyển sang xem tài liệu rồi quay lại tiếp tục bất cứ lúc nào.'
-                  : 'Nếu rời sang tài liệu khác trước khi nộp, hệ thống sẽ hỏi xác nhận và ghi nhận lượt này là Có trợ giúp (assisted). Đây là hỗ trợ tự học phía trình duyệt, không tuyên bố bảo mật thi.'}
+                  ? 'Lượt này đã ghi nhận Có trợ giúp (assisted). Bạn có thể xem lại tài liệu rồi quay lại tiếp tục.'
+                  : 'Nếu chuyển sang xem tài liệu trước khi nộp, hệ thống sẽ hỏi xác nhận và ghi nhận lượt này là Có trợ giúp (assisted).'}
               </p>
             </div>
           ) : (
             <>
-              {/* Guided Study Progress & Primary Action Card */}
+              {/* Card 1: Clean Study Progress & One Clear Next Action */}
               <div className="rounded-2xl border border-line bg-surface card-elevated p-5 space-y-4">
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-base font-bold text-ink">Tiến độ bài {lesson.id}</h2>
+                    <h2 className="text-base font-bold text-ink">Tiến độ học</h2>
                     <span
                       className={`text-xs font-semibold ${
                         reviewSummary.pilotThresholdMet ? 'text-ok' : 'text-brand'
@@ -812,14 +861,26 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                       {reviewSummary.learningStatusLabel}
                     </span>
                   </div>
-                  <p className="text-xs text-muted">
-                    Tự đánh dấu đọc/xem chỉ để theo dõi cá nhân; ngưỡng đạt căn cứ kết quả tự kiểm &amp; thực hành độc lập.
-                  </p>
+
+                  {/* Visual Reading Progress Bar */}
+                  <div
+                    className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
+                    role="progressbar"
+                    aria-valuenow={studyRecord.readSectionIds.length}
+                    aria-valuemin={0}
+                    aria-valuemax={lesson.sections.length}
+                    aria-label="Tiến độ đọc bài giảng"
+                  >
+                    <div
+                      className="h-full rounded-full bg-ok transition-all duration-300"
+                      style={{ width: `${readPct}%` }}
+                    />
+                  </div>
                 </div>
 
-                <dl className="space-y-2 text-xs text-muted pt-1">
+                <dl className="space-y-2 text-xs text-muted">
                   <div className="flex items-center justify-between gap-2">
-                    <dt>Bài giảng đã đọc</dt>
+                    <dt>Bài giảng đã học</dt>
                     <dd className="font-semibold text-ink tabular-nums">
                       {studyRecord.readSectionIds.length}/{lesson.sections.length} phần
                     </dd>
@@ -828,10 +889,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     <dt>Video bài học</dt>
                     <dd
                       className={`font-semibold ${
-                        studyRecord.videoMarkedWatched ? 'text-ok' : 'text-ink'
+                        studyRecord.videoMarkedWatched ? 'text-ok' : 'text-muted'
                       }`}
                     >
-                      {studyRecord.videoMarkedWatched ? 'Đã đánh dấu xem' : 'Chưa đánh dấu'}
+                      {studyRecord.videoMarkedWatched ? 'Đã xem' : 'Chưa xem'}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
@@ -841,30 +902,14 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <dt>Lượt Trắc nghiệm</dt>
+                    <dt>Tự kiểm &amp; Thực hành</dt>
                     <dd className="font-semibold text-ink tabular-nums">
-                      {studyRecord.quizAttempts.length} lượt
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt>Lượt Thực hành</dt>
-                    <dd className="font-semibold text-ink tabular-nums">
-                      {studyRecord.practiceAttempts.length} lượt
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-line">
-                    <dt className="font-medium text-ink">Ngưỡng pilot (D0+D1+TH)</dt>
-                    <dd
-                      className={`font-bold ${
-                        reviewSummary.pilotThresholdMet ? 'text-ok' : 'text-muted'
-                      }`}
-                    >
-                      {reviewSummary.pilotThresholdMet ? 'Đạt' : 'Chưa đạt'}
+                      {studyRecord.quizAttempts.length} · {studyRecord.practiceAttempts.length} lượt
                     </dd>
                   </div>
                 </dl>
 
-                <div className="space-y-2 pt-2 border-t border-line">
+                <div className="space-y-2 pt-3 border-t border-line">
                   {effectiveTab !== 'trac-nghiem' && (
                     <button
                       type="button"
@@ -872,43 +917,45 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                       className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
                     >
                       <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                      <span>Bắt đầu Tự kiểm tra</span>
+                      <span>Làm bài Trắc nghiệm</span>
                     </button>
                   )}
-                  {effectiveTab !== 'thuc-hanh' && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectTab('thuc-hanh')}
-                      className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface-subtle px-4 text-sm font-semibold text-ink hover:border-brand/40 hover:text-brand transition-colors"
-                    >
-                      <PenLine className="h-4 w-4 text-brand" aria-hidden="true" />
-                      <span>Thực hành tình huống</span>
-                    </button>
-                  )}
-                  {effectiveTab !== 'on-tap' && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectTab('on-tap')}
-                      className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors"
-                    >
-                      <CalendarClock className="h-4 w-4 text-brand" aria-hidden="true" />
-                      <span>Lịch ôn tập (T0–D30)</span>
-                    </button>
-                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    {effectiveTab !== 'thuc-hanh' && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectTab('thuc-hanh')}
+                        className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-ok-border/80 bg-ok-soft/45 px-2.5 text-xs font-semibold text-ok hover:bg-ok hover:text-white transition-colors"
+                      >
+                        <PenLine className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Thực hành</span>
+                      </button>
+                    )}
+                    {effectiveTab !== 'on-tap' && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectTab('on-tap')}
+                        className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-teal-border/80 bg-teal-soft/45 px-2.5 text-xs font-semibold text-teal hover:bg-teal hover:text-white transition-colors"
+                      >
+                        <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Lịch ôn tập</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* 10-section Outline Card */}
+              {/* Card 2: Clean 10-Section Outline */}
               <div className="rounded-2xl border border-line bg-surface card-elevated p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-bold text-ink">
-                    Mục lục {lesson.sections.length} phần
+                    Mục lục bài học
                   </h2>
                   <span className="text-xs text-muted tabular-nums">
                     {studyRecord.readSectionIds.length}/{lesson.sections.length}
                   </span>
                 </div>
-                <ol className="divide-y divide-line/80">
+                <ol className="divide-y divide-line/70">
                   {lesson.sections.map((sec, idx) => {
                     const isRead = studyRecord.readSectionIds.includes(sec.id);
                     const num = String(idx + 1).padStart(2, '0');
@@ -917,7 +964,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => handleJumpToSection(sec.id)}
-                          className="flex w-full min-h-[40px] items-center gap-2.5 py-1.5 text-left text-[13.5px] hover:text-brand transition-colors"
+                          className="flex w-full min-h-[38px] items-center gap-2.5 py-1.5 text-left text-[13px] hover:text-brand transition-colors"
                         >
                           <span
                             className={`font-bold tabular-nums shrink-0 ${
@@ -932,7 +979,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                           {isRead && (
                             <CheckCircle2
                               className="h-4 w-4 shrink-0 text-ok"
-                              aria-label="Đã đánh dấu đọc"
+                              aria-label="Đã học"
                             />
                           )}
                         </button>
@@ -944,61 +991,74 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
             </>
           )}
 
-          {/* Governance & Related lessons */}
-          <div className="rounded-2xl border border-line bg-surface p-5 space-y-4 text-xs">
-            <div className="space-y-2">
-              <h3 className="text-sm font-bold text-ink">Trạng thái kiểm duyệt</h3>
+          {/* Quiet Collapsible Disclosure for Governance, Package Version & Related Lessons */}
+          <details className="group rounded-2xl border border-line bg-surface px-4 py-3.5 text-xs">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-muted hover:text-ink select-none">
+              <span>Kiểm duyệt &amp; Bài liên quan</span>
+              <ChevronDown
+                className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+
+            <div className="mt-3.5 pt-3 border-t border-line space-y-3.5">
               <dl className="space-y-1.5 text-muted">
                 <div>
                   <dt className="font-semibold text-ink">Pháp lý:</dt>
                   <dd>{governance.legalLabel}</dd>
                 </div>
                 <div>
-                  <dt className="font-semibold text-ink">Học tập:</dt>
+                  <dt className="font-semibold text-ink">Học liệu:</dt>
                   <dd>{governance.learningLabel}</dd>
                 </div>
                 <div>
                   <dt className="font-semibold text-ink">Xuất bản:</dt>
                   <dd className="inline-flex items-center gap-1 text-warn font-medium">
-                    <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>{governance.publicationLabel}</span>
                   </dd>
                 </div>
+                <div>
+                  <dt className="font-semibold text-ink">Phiên bản:</dt>
+                  <dd className="font-mono text-[11px]">
+                    Nội dung v{lesson.contentVersion} · Gói v{lesson.packageVersion}
+                  </dd>
+                </div>
               </dl>
-            </div>
 
-            {relatedEntries.length > 0 && !isShowingActiveAttemptScreen && (
-              <div className="pt-3 border-t border-line space-y-2">
-                <h3 className="text-sm font-bold text-ink">Bài liên quan</h3>
-                <ul className="space-y-1.5">
-                  {relatedEntries.map((rel) => (
-                    <li key={rel.id} className="flex items-start justify-between gap-2">
-                      {rel.isOpenable ? (
-                        <button
-                          type="button"
-                          onClick={() => onOpenLesson(rel.id)}
-                          className="text-left font-medium text-brand hover:underline"
-                        >
-                          {rel.id} — {rel.title}
-                        </button>
-                      ) : (
-                        <span className="text-muted">
-                          <strong className="font-medium text-ink">{rel.id}</strong> —{' '}
-                          {rel.availability === 'draft_source_only'
-                            ? 'Chưa đóng gói'
-                            : 'Đang chuẩn bị'}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
+              {relatedEntries.length > 0 && !isShowingActiveAttemptScreen && (
+                <div className="pt-3 border-t border-line space-y-2">
+                  <h3 className="font-semibold text-ink">Bài học liên quan</h3>
+                  <ul className="space-y-1.5">
+                    {relatedEntries.map((rel) => (
+                      <li key={rel.id} className="flex items-start justify-between gap-2">
+                        {rel.isOpenable ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenLesson(rel.id)}
+                            className="text-left font-medium text-brand hover:underline"
+                          >
+                            {rel.id} — {rel.title}
+                          </button>
+                        ) : (
+                          <span className="text-muted">
+                            <strong className="font-medium text-ink">{rel.id}</strong> —{' '}
+                            {rel.availability === 'draft_source_only'
+                              ? 'Đang biên tập'
+                              : 'Sắp mở'}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </details>
         </aside>
       </div>
 
-      {/* Inline Legal Reference Slide-Over Drawer */}
+      {/* Publication-Grade Reference Slide-Over Drawer */}
       <ReferenceDrawer
         lesson={lesson}
         refId={drawerRefId}
