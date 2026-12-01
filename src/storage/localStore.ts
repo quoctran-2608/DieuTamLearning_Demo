@@ -1,4 +1,7 @@
 import type { LessonPackage, LessonTabId } from '../content/types';
+import type { FlashcardRating } from '../domain/flashcard';
+import type { CompletedQuizAttempt, QuizDraft } from '../domain/quiz';
+import type { CompletedPracticeAttempt, PracticeDraft } from '../domain/practice';
 
 export interface GuidedStudyRecord {
   recordVersion: 1;
@@ -9,6 +12,11 @@ export interface GuidedStudyRecord {
   readSectionIds: string[];
   videoMarkedWatched: boolean;
   lastTab: LessonTabId;
+  flashcardRatings: Record<string, FlashcardRating>;
+  activeQuizDraft: QuizDraft | null;
+  quizAttempts: CompletedQuizAttempt[];
+  activePracticeDraft: PracticeDraft | null;
+  practiceAttempts: CompletedPracticeAttempt[];
   updatedAt: string;
 }
 
@@ -40,6 +48,11 @@ export function createEmptyGuidedRecord(
     readSectionIds: [],
     videoMarkedWatched: false,
     lastTab: 'bai-giang',
+    flashcardRatings: {},
+    activeQuizDraft: null,
+    quizAttempts: [],
+    activePracticeDraft: null,
+    practiceAttempts: [],
     updatedAt: '',
   };
 }
@@ -66,6 +79,15 @@ export function loadGuidedStudyRecord(
       return { record: fallback, storageAvailable: true, errorMessage: null };
     }
 
+    const validRatings: Record<string, FlashcardRating> = {};
+    if (parsed.flashcardRatings && typeof parsed.flashcardRatings === 'object') {
+      for (const [cardId, val] of Object.entries(parsed.flashcardRatings)) {
+        if (val === 'remembered' || val === 'needs_review') {
+          validRatings[cardId] = val;
+        }
+      }
+    }
+
     return {
       record: {
         ...fallback,
@@ -74,6 +96,11 @@ export function loadGuidedStudyRecord(
           : [],
         videoMarkedWatched: Boolean(parsed.videoMarkedWatched),
         lastTab: typeof parsed.lastTab === 'string' ? (parsed.lastTab as LessonTabId) : 'bai-giang',
+        flashcardRatings: validRatings,
+        activeQuizDraft: parsed.activeQuizDraft ?? null,
+        quizAttempts: Array.isArray(parsed.quizAttempts) ? parsed.quizAttempts : [],
+        activePracticeDraft: parsed.activePracticeDraft ?? null,
+        practiceAttempts: Array.isArray(parsed.practiceAttempts) ? parsed.practiceAttempts : [],
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
       },
       storageAvailable: true,
@@ -84,7 +111,7 @@ export function loadGuidedStudyRecord(
       record: fallback,
       storageAvailable: false,
       errorMessage:
-        'Không thể truy cập bộ nhớ trình duyệt (localStorage). Ghi nhận đọc bài chỉ tồn tại trong phiên hiện tại.',
+        'Không thể truy cập bộ nhớ trình duyệt (localStorage). Dữ liệu phiên học hiện tại chưa được lưu lâu dài.',
     };
   }
 }

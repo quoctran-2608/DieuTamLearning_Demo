@@ -1,16 +1,23 @@
 import React from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
+  Calculator,
   CheckCircle2,
   ChevronRight,
+  ClipboardCheck,
   FileText,
   GitBranch,
+  Layers,
   Lock,
   PlayCircle,
 } from 'lucide-react';
 import type { CourseCatalog, LessonPackage, LessonTabId } from '../../content/types';
 import { evaluateLessonGovernance, formatIsoDateVi } from '../../domain/statusGuard';
+import type { FlashcardRating } from '../../domain/flashcard';
+import type { CompletedQuizAttempt, QuizDraft } from '../../domain/quiz';
+import type { CompletedPracticeAttempt, PracticeDraft } from '../../domain/practice';
 import {
   loadGuidedStudyRecord,
   saveGuidedStudyRecord,
@@ -20,24 +27,33 @@ import { PilotBanner } from '../PilotBanner';
 import { LessonLectureTab } from './LessonLectureTab';
 import { LessonVideoTab } from './LessonVideoTab';
 import { LessonDiagramTab } from './LessonDiagramTab';
+import { LessonExampleTab } from './LessonExampleTab';
+import { LessonFlashcardTab } from './LessonFlashcardTab';
+import { LessonQuizTab } from './LessonQuizTab';
+import { LessonPracticeTab } from './LessonPracticeTab';
 import { LessonReferencesTab } from './LessonReferencesTab';
 import { LessonDeferredTab } from './LessonDeferredTab';
+import { ReferenceDrawer } from './ReferenceDrawer';
 
 export const LESSON_TABS: ReadonlyArray<{
   id: LessonTabId;
   label: string;
-  readyInTurn1: boolean;
 }> = [
-  { id: 'bai-giang', label: 'Bài giảng', readyInTurn1: true },
-  { id: 'video', label: 'Video', readyInTurn1: true },
-  { id: 'so-do', label: 'Sơ đồ', readyInTurn1: true },
-  { id: 'vi-du', label: 'Ví dụ', readyInTurn1: false },
-  { id: 'flashcard', label: 'Flashcard', readyInTurn1: false },
-  { id: 'trac-nghiem', label: 'Trắc nghiệm', readyInTurn1: false },
-  { id: 'thuc-hanh', label: 'Thực hành', readyInTurn1: false },
-  { id: 'on-tap', label: 'Ôn tập', readyInTurn1: false },
-  { id: 'tra-cuu', label: 'Tra cứu', readyInTurn1: true },
+  { id: 'bai-giang', label: 'Bài giảng' },
+  { id: 'video', label: 'Video' },
+  { id: 'so-do', label: 'Sơ đồ' },
+  { id: 'vi-du', label: 'Ví dụ' },
+  { id: 'flashcard', label: 'Flashcard' },
+  { id: 'trac-nghiem', label: 'Trắc nghiệm' },
+  { id: 'thuc-hanh', label: 'Thực hành' },
+  { id: 'on-tap', label: 'Ôn tập' },
+  { id: 'tra-cuu', label: 'Tra cứu' },
 ];
+
+export interface ActiveAttemptSignal {
+  kind: 'quiz' | 'practice';
+  lessonId: string;
+}
 
 interface LessonWorkspaceProps {
   catalog: CourseCatalog;
@@ -47,6 +63,10 @@ interface LessonWorkspaceProps {
   onSelectTab: (tab: LessonTabId) => void;
   onNavigateCourse: () => void;
   onOpenLesson: (lessonId: string) => void;
+  onActiveAttemptChange: (signal: ActiveAttemptSignal | null) => void;
+  externalExitRequestCounter: number;
+  onExternalExitConfirmed: () => void;
+  onExternalExitCancelled: () => void;
 }
 
 export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
@@ -57,6 +77,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   onSelectTab,
   onNavigateCourse,
   onOpenLesson,
+  onActiveAttemptChange,
+  externalExitRequestCounter,
+  onExternalExitConfirmed,
+  onExternalExitCancelled,
 }) => {
   const governance = React.useMemo(() => evaluateLessonGovernance(lesson), [lesson]);
   const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
@@ -68,15 +92,67 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     () => loadGuidedStudyRecord(lesson).errorMessage
   );
   const [highlightedRefId, setHighlightedRefId] = React.useState<string | null>(null);
+  const [drawerRefId, setDrawerRefId] = React.useState<string | null>(null);
   const [focusedSectionId, setFocusedSectionId] = React.useState<string | null>(null);
+
+  // Pending navigation action when an unsubmitted attempt is active
+  const [pendingAssistAction, setPendingAssistAction] = React.useState<
+    | { type: 'tab'; tab: LessonTabId }
+    | { type: 'section'; sectionId: string }
+    | { type: 'course' }
+    | { type: 'lesson'; lessonId: string }
+    | { type: 'external' }
+    | null
+  >(null);
 
   React.useEffect(() => {
     const loaded = loadGuidedStudyRecord(lesson);
     setStudyRecord(loaded.record);
     setStorageWarning(loaded.errorMessage);
     setHighlightedRefId(null);
+    setDrawerRefId(null);
     setFocusedSectionId(null);
+    setPendingAssistAction(null);
   }, [lesson]);
+
+  const activeQuizInProgress = Boolean(
+    studyRecord.activeQuizDraft && !studyRecord.activeQuizDraft.submittedAt
+  );
+  const activePracticeInProgress = Boolean(
+    studyRecord.activePracticeDraft && !studyRecord.activePracticeDraft.submittedAt
+  );
+
+  const activeAttemptKind: 'quiz' | 'practice' | null =
+    activeTab === 'trac-nghiem' && activeQuizInProgress
+      ? 'quiz'
+      : activeTab === 'thuc-hanh' && activePracticeInProgress
+      ? 'practice'
+      : activeQuizInProgress
+      ? 'quiz'
+      : activePracticeInProgress
+      ? 'practice'
+      : null;
+
+  React.useEffect(() => {
+    if (activeAttemptKind) {
+      onActiveAttemptChange({ kind: activeAttemptKind, lessonId: lesson.id });
+    } else {
+      onActiveAttemptChange(null);
+    }
+    return () => onActiveAttemptChange(null);
+  }, [activeAttemptKind, lesson.id, onActiveAttemptChange]);
+
+  // If user tries to navigate away via top-level App nav during active unsubmitted attempt
+  React.useEffect(() => {
+    if (externalExitRequestCounter > 0 && activeAttemptKind) {
+      setPendingAssistAction({ type: 'external' });
+    }
+  }, [externalExitRequestCounter, activeAttemptKind]);
+
+  // Keep learner inside active attempt tab if they refresh/deep-link to another tab while unsubmitted
+  const isShowingLockedAttemptScreen =
+    (activeTab === 'trac-nghiem' && activeQuizInProgress) ||
+    (activeTab === 'thuc-hanh' && activePracticeInProgress);
 
   const persistRecord = React.useCallback(
     (next: GuidedStudyRecord) => {
@@ -90,6 +166,68 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     },
     [lesson]
   );
+
+  const markCurrentAttemptAssisted = React.useCallback(() => {
+    if (activeQuizInProgress && studyRecord.activeQuizDraft) {
+      persistRecord({
+        ...studyRecord,
+        activeQuizDraft: {
+          ...studyRecord.activeQuizDraft,
+          assisted: true,
+        },
+        updatedAt: new Date().toISOString(),
+      });
+    } else if (activePracticeInProgress && studyRecord.activePracticeDraft) {
+      persistRecord({
+        ...studyRecord,
+        activePracticeDraft: {
+          ...studyRecord.activePracticeDraft,
+          assisted: true,
+        },
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }, [activeQuizInProgress, activePracticeInProgress, studyRecord, persistRecord]);
+
+  const requestTabChange = (tab: LessonTabId) => {
+    if (
+      activeAttemptKind &&
+      ((activeAttemptKind === 'quiz' && tab !== 'trac-nghiem') ||
+        (activeAttemptKind === 'practice' && tab !== 'thuc-hanh'))
+    ) {
+      setPendingAssistAction({ type: 'tab', tab });
+      return;
+    }
+    onSelectTab(tab);
+  };
+
+  const confirmLeaveWithAssist = () => {
+    const action = pendingAssistAction;
+    setPendingAssistAction(null);
+    markCurrentAttemptAssisted();
+
+    if (!action) return;
+    if (action.type === 'tab') {
+      onSelectTab(action.tab);
+    } else if (action.type === 'section') {
+      setFocusedSectionId(action.sectionId);
+      onSelectTab('bai-giang');
+    } else if (action.type === 'course') {
+      onNavigateCourse();
+    } else if (action.type === 'lesson') {
+      onOpenLesson(action.lessonId);
+    } else if (action.type === 'external') {
+      onExternalExitConfirmed();
+    }
+  };
+
+  const cancelLeaveWithAssist = () => {
+    const wasExternal = pendingAssistAction?.type === 'external';
+    setPendingAssistAction(null);
+    if (wasExternal) {
+      onExternalExitCancelled();
+    }
+  };
 
   const handleToggleReadSection = (sectionId: string) => {
     const exists = studyRecord.readSectionIds.includes(sectionId);
@@ -113,12 +251,74 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     });
   };
 
-  const handleOpenReference = (refId: string) => {
+  const handleRateFlashcard = (cardId: string, rating: FlashcardRating) => {
+    persistRecord({
+      ...studyRecord,
+      flashcardRatings: {
+        ...studyRecord.flashcardRatings,
+        [cardId]: rating,
+      },
+      lastTab: 'flashcard',
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleSaveQuizDraft = (draft: QuizDraft | null) => {
+    persistRecord({
+      ...studyRecord,
+      activeQuizDraft: draft,
+      lastTab: 'trac-nghiem',
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleFinalizeQuizAttempt = (attempt: CompletedQuizAttempt) => {
+    persistRecord({
+      ...studyRecord,
+      activeQuizDraft: null,
+      quizAttempts: [...studyRecord.quizAttempts, attempt],
+      lastTab: 'trac-nghiem',
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleSavePracticeDraft = (draft: PracticeDraft | null) => {
+    persistRecord({
+      ...studyRecord,
+      activePracticeDraft: draft,
+      lastTab: 'thuc-hanh',
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleFinalizePracticeAttempt = (attempt: CompletedPracticeAttempt) => {
+    persistRecord({
+      ...studyRecord,
+      activePracticeDraft: null,
+      practiceAttempts: [...studyRecord.practiceAttempts, attempt],
+      lastTab: 'thuc-hanh',
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleOpenInlineReference = (refId: string) => {
+    if (isShowingLockedAttemptScreen) {
+      setPendingAssistAction({ type: 'tab', tab: 'tra-cuu' });
+      return;
+    }
+    setDrawerRefId(refId);
+  };
+
+  const handleJumpFullReferencesTab = (refId: string) => {
     setHighlightedRefId(refId);
     onSelectTab('tra-cuu');
   };
 
   const handleJumpToSection = (sectionId: string) => {
+    if (activeAttemptKind) {
+      setPendingAssistAction({ type: 'section', sectionId });
+      return;
+    }
     setFocusedSectionId(sectionId);
     if (activeTab !== 'bai-giang') {
       onSelectTab('bai-giang');
@@ -135,7 +335,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     if (nextIdx !== null) {
       e.preventDefault();
       const target = LESSON_TABS[nextIdx];
-      onSelectTab(target.id);
+      requestTabChange(target.id);
       tabRefs.current[nextIdx]?.focus();
     }
   };
@@ -152,6 +352,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     });
   }, [lesson.relatedIds, catalog.lessons, availableLessonIds]);
 
+  const rememberedFlashcards = lesson.flashcards.filter(
+    (c) => studyRecord.flashcardRatings[c.id] === 'remembered'
+  ).length;
+
   return (
     <div className="space-y-6">
       {/* Header block */}
@@ -159,7 +363,9 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
         <nav aria-label="Đường dẫn bài học" className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
           <button
             type="button"
-            onClick={onNavigateCourse}
+            onClick={() =>
+              activeAttemptKind ? setPendingAssistAction({ type: 'course' }) : onNavigateCourse()
+            }
             className="hover:text-brand underline-offset-2 hover:underline transition-colors"
           >
             {catalog.title}
@@ -186,17 +392,40 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onSelectTab('tra-cuu')}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-brand hover:bg-brand-soft/60 transition-colors whitespace-nowrap shrink-0 self-start"
-          >
-            <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Mở căn cứ pháp lý</span>
-          </button>
+          {!isShowingLockedAttemptScreen && (
+            <button
+              type="button"
+              onClick={() => requestTabChange('tra-cuu')}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-brand hover:bg-brand-soft/60 transition-colors whitespace-nowrap shrink-0 self-start"
+            >
+              <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Mở căn cứ pháp lý</span>
+            </button>
+          )}
         </div>
 
         <PilotBanner governance={governance} legalAsOf={lesson.legalAsOf} />
+
+        {/* Banner when learner has an active unsubmitted draft on another tab (e.g. after refresh) */}
+        {activeAttemptKind && !isShowingLockedAttemptScreen && (
+          <div className="rounded-2xl border border-brand/35 bg-brand-soft/60 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div className="text-ink">
+              <strong className="font-semibold">
+                Bạn đang có một lượt {activeAttemptKind === 'quiz' ? 'Trắc nghiệm' : 'Thực hành'} chưa nộp
+              </strong>{' '}
+              (được khôi phục từ bộ nhớ trình duyệt).
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onSelectTab(activeAttemptKind === 'quiz' ? 'trac-nghiem' : 'thuc-hanh')
+              }
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-brand px-4 text-xs sm:text-sm font-semibold text-white hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>Quay lại lượt đang làm</span>
+            </button>
+          </div>
+        )}
 
         {storageWarning && (
           <div
@@ -218,6 +447,9 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
         >
           {LESSON_TABS.map((tab, idx) => {
             const isSelected = activeTab === tab.id;
+            const isActiveLockedTab =
+              (tab.id === 'trac-nghiem' && activeQuizInProgress) ||
+              (tab.id === 'thuc-hanh' && activePracticeInProgress);
             return (
               <button
                 key={tab.id}
@@ -230,11 +462,13 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 aria-selected={isSelected}
                 aria-controls={`panel-${tab.id}`}
                 tabIndex={isSelected ? 0 : -1}
-                onClick={() => onSelectTab(tab.id)}
+                onClick={() => requestTabChange(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
                 className={`min-h-[44px] rounded-xl px-4 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   isSelected
                     ? 'bg-brand text-white'
+                    : isActiveLockedTab
+                    ? 'border border-brand bg-brand-soft text-brand'
                     : 'border border-line bg-surface text-ink hover:border-brand/40 hover:bg-brand-soft/50'
                 }`}
               >
@@ -258,7 +492,8 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               lesson={lesson}
               readSectionIds={studyRecord.readSectionIds}
               onToggleReadSection={handleToggleReadSection}
-              onOpenReference={handleOpenReference}
+              onOpenReference={handleOpenInlineReference}
+              onSelectTab={requestTabChange}
               focusedSectionId={focusedSectionId}
             />
           )}
@@ -268,130 +503,231 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               lesson={lesson}
               videoMarkedWatched={studyRecord.videoMarkedWatched}
               onToggleVideoWatched={handleToggleVideoWatched}
-              onSelectTab={onSelectTab}
+              onSelectTab={requestTabChange}
             />
           )}
 
           {activeTab === 'so-do' && (
-            <LessonDiagramTab lesson={lesson} onOpenReference={handleOpenReference} />
+            <LessonDiagramTab
+              lesson={lesson}
+              onOpenReference={handleOpenInlineReference}
+            />
+          )}
+
+          {activeTab === 'vi-du' && (
+            <LessonExampleTab
+              lesson={lesson}
+              onOpenReference={handleOpenInlineReference}
+            />
+          )}
+
+          {activeTab === 'flashcard' && (
+            <LessonFlashcardTab
+              lesson={lesson}
+              ratings={studyRecord.flashcardRatings}
+              onRateCard={handleRateFlashcard}
+              onOpenReference={handleOpenInlineReference}
+            />
+          )}
+
+          {activeTab === 'trac-nghiem' && (
+            <LessonQuizTab
+              lesson={lesson}
+              activeDraft={studyRecord.activeQuizDraft}
+              history={studyRecord.quizAttempts}
+              onSaveDraft={handleSaveQuizDraft}
+              onFinalizeAttempt={handleFinalizeQuizAttempt}
+              onRequestExitWithHelp={() =>
+                setPendingAssistAction({ type: 'tab', tab: 'bai-giang' })
+              }
+              onOpenReference={handleOpenInlineReference}
+            />
+          )}
+
+          {activeTab === 'thuc-hanh' && (
+            <LessonPracticeTab
+              lesson={lesson}
+              activeDraft={studyRecord.activePracticeDraft}
+              history={studyRecord.practiceAttempts}
+              onSaveDraft={handleSavePracticeDraft}
+              onFinalizeAttempt={handleFinalizePracticeAttempt}
+              onRequestExitWithHelp={() =>
+                setPendingAssistAction({ type: 'tab', tab: 'bai-giang' })
+              }
+              onOpenReference={handleOpenInlineReference}
+            />
+          )}
+
+          {activeTab === 'on-tap' && (
+            <LessonDeferredTab
+              tabId="on-tap"
+              lesson={lesson}
+              onSelectTab={requestTabChange}
+            />
           )}
 
           {activeTab === 'tra-cuu' && (
             <LessonReferencesTab lesson={lesson} highlightedRefId={highlightedRefId} />
           )}
-
-          {(activeTab === 'vi-du' ||
-            activeTab === 'flashcard' ||
-            activeTab === 'trac-nghiem' ||
-            activeTab === 'thuc-hanh' ||
-            activeTab === 'on-tap') && (
-            <LessonDeferredTab
-              tabId={activeTab}
-              lesson={lesson}
-              onSelectTab={onSelectTab}
-            />
-          )}
         </div>
 
-        {/* Right Panel: Học tiếp */}
+        {/* Right Panel: Học tiếp (hides study hints/outline while inside unsubmitted quiz/practice) */}
         <aside aria-label="Bảng điều hướng học tiếp" className="space-y-5 xl:sticky xl:top-6">
-          {/* Guided next step card */}
-          <div className="rounded-2xl border border-line bg-surface p-5 space-y-4">
-            <div className="space-y-1">
-              <h2 className="text-lg font-bold text-ink">Học tiếp</h2>
-              <p className="text-sm text-muted">
-                Chế độ học có hướng dẫn (Lượt 1). Đọc bài giảng, xem video hoặc mở sơ đồ 3 cửa.
+          {isShowingLockedAttemptScreen ? (
+            <div className="rounded-2xl border border-brand/30 bg-surface p-5 space-y-3">
+              <div className="flex items-center gap-2 text-brand font-bold text-base">
+                <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Chế độ tự kiểm tra</span>
+              </div>
+              <p className="text-sm text-muted leading-relaxed">
+                Mục lục bài giảng, ví dụ minh họa và căn cứ đáp án đang được tạm ẩn trên giao diện để bạn tự làm độc lập.
+              </p>
+              <p className="text-xs text-muted leading-relaxed">
+                Nếu cần xem lại tài liệu, hãy bấm “Thoát / Mở tài liệu” (lượt hiện tại sẽ ghi nhận là Có trợ giúp).
               </p>
             </div>
+          ) : (
+            <>
+              {/* Guided next step card */}
+              <div className="rounded-2xl border border-line bg-surface p-5 space-y-4">
+                <div className="space-y-1">
+                  <h2 className="text-lg font-bold text-ink">Học tiếp</h2>
+                  <p className="text-sm text-muted">
+                    Đọc giáo trình, xem video, thử ví dụ, luyện flashcard và làm tự kiểm / thực hành.
+                  </p>
+                </div>
 
-            <div className="space-y-2">
-              {activeTab !== 'bai-giang' && (
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('bai-giang')}
-                  className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
-                >
-                  <BookOpen className="h-4 w-4" aria-hidden="true" />
-                  <span>Đọc Bài giảng (10 phần)</span>
-                </button>
-              )}
-              {activeTab !== 'video' && (
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('video')}
-                  className={`flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors ${
-                    activeTab === 'bai-giang'
-                      ? 'bg-brand text-white hover:bg-brand-hover'
-                      : 'border border-line bg-surface text-ink hover:bg-surface-subtle'
-                  }`}
-                >
-                  <PlayCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>Mở Video bài học</span>
-                </button>
-              )}
-              {activeTab !== 'so-do' && (
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('so-do')}
-                  className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors"
-                >
-                  <GitBranch className="h-4 w-4" aria-hidden="true" />
-                  <span>Xem Sơ đồ 3 cửa</span>
-                </button>
-              )}
-            </div>
-
-            <div className="pt-3 border-t border-line space-y-2 text-xs text-muted">
-              <div className="flex items-center justify-between gap-2">
-                <span>Phần đã đánh dấu đọc</span>
-                <span className="font-semibold text-ink tabular-nums">
-                  {studyRecord.readSectionIds.length}/{lesson.sections.length}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span>Tự đánh dấu video</span>
-                <span className="font-semibold text-ink">
-                  {studyRecord.videoMarkedWatched ? 'Đã đánh dấu' : 'Chưa đánh dấu'}
-                </span>
-              </div>
-              <p className="pt-1 leading-relaxed text-muted">
-                Các mục tự đánh dấu không tính điểm đạt. Tự kiểm &amp; thực hành triển khai ở lượt 2.
-              </p>
-            </div>
-          </div>
-
-          {/* 10-section outline card */}
-          <div className="rounded-2xl border border-line bg-surface p-5 space-y-3">
-            <h2 className="text-base font-bold text-ink">
-              {lesson.sections.length} phần bài học
-            </h2>
-            <ol className="divide-y divide-line">
-              {lesson.sections.map((sec, idx) => {
-                const isRead = studyRecord.readSectionIds.includes(sec.id);
-                const num = String(idx + 1).padStart(2, '0');
-                return (
-                  <li key={sec.id}>
+                <div className="space-y-2">
+                  {activeTab !== 'bai-giang' && (
                     <button
                       type="button"
-                      onClick={() => handleJumpToSection(sec.id)}
-                      className="flex w-full min-h-[42px] items-center gap-2.5 py-2 text-left text-sm hover:text-brand transition-colors"
+                      onClick={() => requestTabChange('bai-giang')}
+                      className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors"
                     >
-                      <span className="font-bold text-brand tabular-nums shrink-0">{num}</span>
-                      <span className="flex-1 text-ink hover:text-brand leading-snug">
-                        {sec.title}
-                      </span>
-                      {isRead && (
-                        <CheckCircle2
-                          className="h-4 w-4 shrink-0 text-ok"
-                          aria-label="Đã đánh dấu đọc"
-                        />
-                      )}
+                      <BookOpen className="h-4 w-4 text-brand" aria-hidden="true" />
+                      <span>Đọc Bài giảng (10 phần)</span>
                     </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
+                  )}
+                  {activeTab !== 'video' && (
+                    <button
+                      type="button"
+                      onClick={() => requestTabChange('video')}
+                      className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors"
+                    >
+                      <PlayCircle className="h-4 w-4 text-brand" aria-hidden="true" />
+                      <span>Mở Video bài học</span>
+                    </button>
+                  )}
+                  {activeTab !== 'vi-du' && (
+                    <button
+                      type="button"
+                      onClick={() => requestTabChange('vi-du')}
+                      className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors"
+                    >
+                      <Calculator className="h-4 w-4 text-brand" aria-hidden="true" />
+                      <span>Thử Ví dụ tương tác</span>
+                    </button>
+                  )}
+                  {activeTab !== 'flashcard' && (
+                    <button
+                      type="button"
+                      onClick={() => requestTabChange('flashcard')}
+                      className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors"
+                    >
+                      <Layers className="h-4 w-4 text-brand" aria-hidden="true" />
+                      <span>Luyện Flashcard</span>
+                    </button>
+                  )}
+                  {activeTab !== 'so-do' && (
+                    <button
+                      type="button"
+                      onClick={() => requestTabChange('so-do')}
+                      className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors"
+                    >
+                      <GitBranch className="h-4 w-4 text-brand" aria-hidden="true" />
+                      <span>Xem Sơ đồ 3 cửa</span>
+                    </button>
+                  )}
+                  {activeTab !== 'trac-nghiem' && (
+                    <button
+                      type="button"
+                      onClick={() => requestTabChange('trac-nghiem')}
+                      className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
+                    >
+                      <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                      <span>Bắt đầu Tự kiểm tra</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-line space-y-2 text-xs text-muted">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Phần đã đánh dấu đọc</span>
+                    <span className="font-semibold text-ink tabular-nums">
+                      {studyRecord.readSectionIds.length}/{lesson.sections.length}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Tự đánh dấu video</span>
+                    <span className="font-semibold text-ink">
+                      {studyRecord.videoMarkedWatched ? 'Đã đánh dấu' : 'Chưa đánh dấu'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Flashcard đã nhớ</span>
+                    <span className="font-semibold text-ink tabular-nums">
+                      {rememberedFlashcards}/{lesson.flashcards.length}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Lượt Trắc nghiệm</span>
+                    <span className="font-semibold text-ink tabular-nums">
+                      {studyRecord.quizAttempts.length} lượt
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Lượt Thực hành</span>
+                    <span className="font-semibold text-ink tabular-nums">
+                      {studyRecord.practiceAttempts.length} lượt
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 10-section outline card */}
+              <div className="rounded-2xl border border-line bg-surface p-5 space-y-3">
+                <h2 className="text-base font-bold text-ink">
+                  {lesson.sections.length} phần bài học
+                </h2>
+                <ol className="divide-y divide-line">
+                  {lesson.sections.map((sec, idx) => {
+                    const isRead = studyRecord.readSectionIds.includes(sec.id);
+                    const num = String(idx + 1).padStart(2, '0');
+                    return (
+                      <li key={sec.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleJumpToSection(sec.id)}
+                          className="flex w-full min-h-[42px] items-center gap-2.5 py-2 text-left text-sm hover:text-brand transition-colors"
+                        >
+                          <span className="font-bold text-brand tabular-nums shrink-0">{num}</span>
+                          <span className="flex-1 text-ink hover:text-brand leading-snug">
+                            {sec.title}
+                          </span>
+                          {isRead && (
+                            <CheckCircle2
+                              className="h-4 w-4 shrink-0 text-ok"
+                              aria-label="Đã đánh dấu đọc"
+                            />
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </>
+          )}
 
           {/* Governance & Related lessons */}
           <div className="rounded-2xl border border-line bg-surface p-5 space-y-4 text-xs">
@@ -416,7 +752,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               </dl>
             </div>
 
-            {relatedEntries.length > 0 && (
+            {relatedEntries.length > 0 && !isShowingLockedAttemptScreen && (
               <div className="pt-3 border-t border-line space-y-2">
                 <h3 className="text-sm font-bold text-ink">Bài liên quan</h3>
                 <ul className="space-y-1.5">
@@ -446,6 +782,64 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
           </div>
         </aside>
       </div>
+
+      {/* Inline Legal Reference Slide-Over Drawer */}
+      <ReferenceDrawer
+        lesson={lesson}
+        refId={drawerRefId}
+        onClose={() => setDrawerRefId(null)}
+        onOpenFullReferencesTab={handleJumpFullReferencesTab}
+      />
+
+      {/* Assisted Exit Confirmation Modal during active unsubmitted attempt */}
+      {pendingAssistAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="assist-exit-title"
+        >
+          <div
+            className="fixed inset-0 bg-ink/40 backdrop-blur-[1px]"
+            onClick={cancelLeaveWithAssist}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warn-soft text-warn">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h2 id="assist-exit-title" className="text-lg font-bold text-ink">
+                  Xác nhận rời phiên tự kiểm tra?
+                </h2>
+                <p className="text-sm text-muted leading-relaxed">
+                  Bạn đang làm dở phiên{' '}
+                  <strong>{activeAttemptKind === 'quiz' ? 'Trắc nghiệm' : 'Thực hành'}</strong>. Nếu thoát hoặc mở tài liệu trợ giúp, lượt này sẽ được đánh dấu là{' '}
+                  <strong className="text-warn">Có trợ giúp (assisted)</strong> và không tính là lượt đạt độc lập.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={cancelLeaveWithAssist}
+                className="inline-flex min-h-[44px] items-center rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
+              >
+                Tiếp tục làm bài
+              </button>
+              <button
+                type="button"
+                onClick={confirmLeaveWithAssist}
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-warn-border bg-warn-soft px-4 text-sm font-semibold text-warn hover:bg-warn hover:text-white transition-colors"
+              >
+                Rời phiên &amp; ghi assisted
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

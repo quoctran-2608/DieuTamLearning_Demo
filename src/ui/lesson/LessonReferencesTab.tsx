@@ -195,13 +195,13 @@ export const LessonReferencesTab: React.FC<LessonReferencesTabProps> = ({
 
       {/* Source Snapshots */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-1">
           <h3 className="text-lg font-bold text-ink">
             Bản lưu nguồn đối chiếu (Snapshots — {lesson.sources.length} tệp)
           </h3>
-          <span className="text-xs text-muted">
-            Mỗi snapshot được kiểm toàn vẹn SHA-256 (UTF-8) từ gói dữ liệu
-          </span>
+          <p className="text-xs text-muted leading-relaxed">
+            Kiểm tra mã băm SHA-256 (UTF-8) chỉ xác nhận tính toàn vẹn kỹ thuật của bản lưu so với gói gốc, <strong>không phải</strong> thẩm định hay phê duyệt pháp lý chuyên gia.
+          </p>
         </div>
 
         {lesson.sources.map((src) => {
@@ -210,7 +210,7 @@ export const LessonReferencesTab: React.FC<LessonReferencesTabProps> = ({
           const isExpanded = Boolean(expandedSources[src.id]);
           const urlSafe = isSafeHttpsUrl(src.url) ? src.url : null;
 
-          // Answers source is strictly hidden by default so answers never leak
+          // Answers source is hidden by default for self-study discipline (client-side only, not anti-cheat)
           if (isAnswer && !revealAnswersSource) {
             return (
               <div
@@ -226,12 +226,12 @@ export const LessonReferencesTab: React.FC<LessonReferencesTabProps> = ({
                         <span className="text-xs font-mono font-normal text-muted">({src.id})</span>
                       </h4>
                       <p className="text-sm text-warn leading-relaxed">
-                        Nguồn đáp án tự luyện được ẩn mặc định để tránh lộ đáp án trước khi bạn tự làm bài tập tình huống và câu hỏi tự kiểm.
+                        Nguồn đáp án tự luyện được ẩn mặc định trên giao diện để hỗ trợ tự học trước khi đối chiếu (dữ liệu nằm phía trình duyệt nên không tuyên bố bảo mật chống gian lận).
                       </p>
                       <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                         <span className="inline-flex items-center gap-1 text-ok font-medium">
                           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                          {hashValid ? 'SHA-256 khớp gói gốc' : 'Lỗi SHA-256'}
+                          {hashValid ? 'SHA-256 khớp gói gốc (kiểm tra kỹ thuật)' : 'Lỗi SHA-256'}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span className="font-mono">{src.sha256.slice(0, 16)}…</span>

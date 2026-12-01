@@ -144,15 +144,18 @@ export const LessonVideoTab: React.FC<LessonVideoTabProps> = ({
           )}
         </div>
 
-        {/* Mandatory OVERRIDE video review warning adjacent to player */}
+        {/* Mandatory OVERRIDE + Gate 02 video review warning adjacent to player */}
         <div className="rounded-xl border border-warn-border bg-warn-soft px-4 py-3.5 text-warn space-y-1.5">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-1 text-sm">
               <p className="font-semibold">
-                Video YouTube chưa đối chiếu ({video.status}) · Lời thoại chưa duyệt ({video.transcriptStatus})
+                Video YouTube đang ở trạng thái thử nghiệm, chưa duyệt hoàn toàn ({video.status} · transcript: {video.transcriptStatus})
               </p>
               <p className="text-warn/95 leading-relaxed">{video.caption}</p>
+              <p className="text-xs text-warn/90 leading-relaxed">
+                Ghi chú kiểm duyệt nội bộ: Đã có biên bản QA lời thoại R02 trên Google Drive nhưng còn điểm cần xác minh trực tiếp âm thanh; ứng dụng không tự nâng trạng thái phê duyệt.
+              </p>
             </div>
           </div>
         </div>

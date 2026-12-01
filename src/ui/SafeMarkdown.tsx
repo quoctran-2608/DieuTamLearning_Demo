@@ -160,7 +160,10 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
 
     if (token.startsWith('**') && token.endsWith('**')) {
       nodes.push(
-        <strong key={key} className="font-semibold text-ink">
+        <strong
+          key={key}
+          className="font-semibold text-ink rounded-[4px] bg-brand-soft/60 px-1 py-0.5"
+        >
           {token.slice(2, -2)}
         </strong>
       );

@@ -25,7 +25,7 @@ import type { LessonPackage, LessonTabId, ValidationResult } from './content/typ
 import { buildHashPath, parseHashRoute, type AppRoute } from './ui/router';
 import { HomeView } from './ui/HomeView';
 import { CatalogView } from './ui/CatalogView';
-import { LessonWorkspace } from './ui/lesson/LessonWorkspace';
+import { LessonWorkspace, type ActiveAttemptSignal } from './ui/lesson/LessonWorkspace';
 import { ReviewPlaceholderView } from './ui/ReviewPlaceholderView';
 import { SettingsView } from './ui/SettingsView';
 
@@ -37,6 +37,9 @@ export default function App() {
     parseHashRoute(window.location.hash)
   );
   const [tabletMenuOpen, setTabletMenuOpen] = React.useState(false);
+  const [activeAttempt, setActiveAttempt] = React.useState<ActiveAttemptSignal | null>(null);
+  const [pendingExternalRoute, setPendingExternalRoute] = React.useState<AppRoute | null>(null);
+  const [externalExitCounter, setExternalExitCounter] = React.useState(0);
 
   React.useEffect(() => {
     const onHashChange = () => {
@@ -56,7 +59,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [tabletMenuOpen]);
 
-  const navigate = React.useCallback((next: AppRoute) => {
+  const commitNavigate = React.useCallback((next: AppRoute) => {
     const targetHash = buildHashPath(next);
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash;
@@ -65,6 +68,35 @@ export default function App() {
     }
     setTabletMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const navigate = React.useCallback(
+    (next: AppRoute) => {
+      if (
+        activeAttempt &&
+        route.name === 'lesson' &&
+        (next.name !== 'lesson' || next.lessonId !== activeAttempt.lessonId)
+      ) {
+        setPendingExternalRoute(next);
+        setExternalExitCounter((c) => c + 1);
+        setTabletMenuOpen(false);
+        return;
+      }
+      commitNavigate(next);
+    },
+    [activeAttempt, route.name, commitNavigate]
+  );
+
+  const handleExternalExitConfirmed = React.useCallback(() => {
+    const target = pendingExternalRoute;
+    setPendingExternalRoute(null);
+    if (target) {
+      commitNavigate(target);
+    }
+  }, [pendingExternalRoute, commitNavigate]);
+
+  const handleExternalExitCancelled = React.useCallback(() => {
+    setPendingExternalRoute(null);
   }, []);
 
   const catalog = registry.catalog;
@@ -254,6 +286,10 @@ export default function App() {
           onSelectTab={(tab) => navigate({ name: 'lesson', lessonId: activeLesson.id, tab })}
           onNavigateCourse={handleNavigateCourse}
           onOpenLesson={(id) => handleOpenLesson(id, 'bai-giang')}
+          onActiveAttemptChange={setActiveAttempt}
+          externalExitRequestCounter={externalExitCounter}
+          onExternalExitConfirmed={handleExternalExitConfirmed}
+          onExternalExitCancelled={handleExternalExitCancelled}
         />
       );
     }

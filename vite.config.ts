@@ -27,6 +27,19 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'exclude-internal-aistudio-assets',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const internalAssetsDir = path.resolve(__dirname, 'dist/assets/aistudio');
+          if (fs.existsSync(internalAssetsDir)) {
+            fs.rmSync(internalAssetsDir, {recursive: true, force: true});
+          }
+        },
+      },
     ],
     resolve: {
       alias: {

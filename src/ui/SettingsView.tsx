@@ -92,11 +92,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Seeded Data Validation Summary */}
       <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-ok" aria-hidden="true" />
-          <h2 className="text-lg font-bold text-ink">
-            Kết quả xác thực gói dữ liệu gốc (Ajv Draft 2020-12)
-          </h2>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-ok" aria-hidden="true" />
+            <h2 className="text-lg font-bold text-ink">
+              Kết quả xác thực kỹ thuật gói dữ liệu (Ajv Draft 2020-12)
+            </h2>
+          </div>
+          <p className="text-xs text-muted leading-relaxed">
+            Kiểm tra Schema và mã băm SHA-256 chỉ xác nhận tính toàn vẹn kỹ thuật của gói dữ liệu, <strong>không phải</strong> thẩm định hay phê duyệt pháp lý chuyên gia. Các tệp tài liệu đầu vào nội bộ trong <code className="font-mono">public/assets/aistudio</code> được loại khỏi bản build <code className="font-mono">dist/</code>.
+          </p>
         </div>
 
         <div className="rounded-xl border border-line bg-surface-subtle p-4 text-sm space-y-1.5">
