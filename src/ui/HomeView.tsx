@@ -2,14 +2,16 @@ import React from 'react';
 import { ArrowRight, BookOpen, CalendarClock, FolderOpen, Lock } from 'lucide-react';
 import type { CatalogLessonEntry, CourseCatalog, LessonPackage } from '../content/types';
 import type { CatalogStats } from '../content/catalogStore';
+import { evaluateLessonReviewSummary, getTodayLocalDate } from '../domain/review';
 import { evaluateLessonGovernance, formatIsoDateVi } from '../domain/statusGuard';
-import { loadGuidedStudyRecord } from '../storage/localStore';
+import type { GuidedStudyRecord } from '../storage/localStore';
 import { PilotBanner } from './PilotBanner';
 
 interface HomeViewProps {
   catalog: CourseCatalog;
   stats: CatalogStats;
   lessons: Record<string, LessonPackage>;
+  recordsByLessonId: Record<string, GuidedStudyRecord>;
   firstAvailableEntry: CatalogLessonEntry | null;
   onOpenLesson: (lessonId: string) => void;
   onNavigateCatalog: () => void;
@@ -20,28 +22,55 @@ export const HomeView: React.FC<HomeViewProps> = ({
   catalog,
   stats,
   lessons,
+  recordsByLessonId,
   firstAvailableEntry,
   onOpenLesson,
   onNavigateCatalog,
   onNavigateReview,
 }) => {
+  const today = getTodayLocalDate();
   const firstLesson = firstAvailableEntry ? lessons[firstAvailableEntry.id] ?? null : null;
   const firstGovernance = React.useMemo(
     () => (firstLesson ? evaluateLessonGovernance(firstLesson) : null),
     [firstLesson]
   );
 
-  const hasStartedFirst = React.useMemo(() => {
-    if (!firstLesson) return false;
-    const loaded = loadGuidedStudyRecord(firstLesson);
-    return loaded.record.readSectionIds.length > 0 || loaded.record.videoMarkedWatched;
-  }, [firstLesson]);
+  const firstRecord = firstLesson ? recordsByLessonId[firstLesson.id] : undefined;
+  const hasStartedFirst = Boolean(
+    firstRecord &&
+      (firstRecord.readSectionIds.length > 0 ||
+        firstRecord.videoMarkedWatched ||
+        firstRecord.firstStudyLocalDate !== null ||
+        firstRecord.quizAttempts.length > 0 ||
+        firstRecord.practiceAttempts.length > 0)
+  );
 
   const openableLessons = React.useMemo(() => {
     return catalog.lessons
       .filter((entry) => entry.availability === 'pilot_package' && Boolean(lessons[entry.id]))
-      .map((entry) => ({ entry, pkg: lessons[entry.id] }));
-  }, [catalog.lessons, lessons]);
+      .map((entry) => {
+        const pkg = lessons[entry.id];
+        const record = recordsByLessonId[entry.id];
+        const review = evaluateLessonReviewSummary(
+          pkg,
+          record?.firstStudyLocalDate ?? null,
+          record?.milestones ?? [],
+          record?.quizAttempts ?? [],
+          record?.practiceAttempts ?? [],
+          today
+        );
+        return { entry, pkg, record, review };
+      });
+  }, [catalog.lessons, lessons, recordsByLessonId, today]);
+
+  const totalDuePhases = React.useMemo(
+    () => openableLessons.reduce((sum, item) => sum + item.review.dueOrOverduePhases.length, 0),
+    [openableLessons]
+  );
+
+  const anyScheduleStarted = openableLessons.some(
+    (item) => item.review.firstStudyLocalDate !== null
+  );
 
   return (
     <div className="space-y-6 max-w-[960px]">
@@ -55,7 +84,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             Học để hiểu, hiểu để làm
           </h1>
           <p className="text-base sm:text-[17px] text-muted max-w-2xl leading-relaxed">
-            Không gian học luật thuế có cấu trúc gồm bài giảng 10 phần, video, sơ đồ quyết định và căn cứ đối chiếu tại một nơi. Mọi nội dung được nạp trực tiếp từ gói dữ liệu đã xác thực, không dùng AI sinh kiến thức.
+            Không gian học luật thuế có cấu trúc gồm bài giảng 10 phần, video, sơ đồ quyết định, tự kiểm tra, thực hành tình huống và lịch ôn tập giãn cách. Mọi nội dung được nạp trực tiếp từ gói dữ liệu đã xác thực, không dùng AI sinh kiến thức.
           </p>
         </div>
 
@@ -134,7 +163,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* Available Lessons + Review Status */}
+      {/* Available Lessons + Real Review Status */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-5 items-stretch">
         <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="space-y-4">
@@ -145,20 +174,33 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </span>
             </div>
 
-            {openableLessons.map(({ entry, pkg }) => {
-              const readCount = loadGuidedStudyRecord(pkg).record.readSectionIds.length;
+            {openableLessons.map(({ entry, pkg, record, review }) => {
+              const readCount = record?.readSectionIds.length ?? 0;
               return (
                 <div
                   key={entry.id}
                   className="rounded-xl border border-line bg-surface-subtle p-4 sm:p-5 space-y-3"
                 >
                   <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
-                      <span className="font-semibold text-brand">{entry.id}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>Phần {entry.module}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{pkg.scope}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="font-semibold text-brand">{entry.id}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Phần {entry.module}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{pkg.scope}</span>
+                      </div>
+                      <span
+                        className={`font-semibold ${
+                          review.learningStatus === 'dat_nguong_pilot'
+                            ? 'text-ok'
+                            : review.learningStatus === 'can_on'
+                            ? 'text-warn'
+                            : 'text-brand'
+                        }`}
+                      >
+                        {review.learningStatusLabel}
+                      </span>
                     </div>
                     <h3 className="text-base sm:text-lg font-bold text-ink">{pkg.title}</h3>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
@@ -200,10 +242,33 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <CalendarClock className="h-5 w-5 text-brand shrink-0" aria-hidden="true" />
               <h2 className="text-lg sm:text-xl font-bold text-ink">Lịch ôn tập đến hạn</h2>
             </div>
-            <p className="text-base font-semibold text-ink">Chưa có lịch ôn</p>
-            <p className="text-sm text-muted leading-relaxed">
-              Mốc ôn tập T0 / D0 / D1 / D7 / D30 chỉ được tạo khi người học thực hiện phiên tự kiểm tra (triển khai ở lượt tiếp theo). Ứng dụng không tạo chuỗi ngày học hay phần trăm tiến độ giả.
-            </p>
+
+            {totalDuePhases > 0 ? (
+              <>
+                <p className="text-base font-bold text-warn tabular-nums">
+                  {totalDuePhases} mốc cần ôn hôm nay
+                </p>
+                <p className="text-sm text-muted leading-relaxed">
+                  Bạn có mốc ôn tập đến hạn hoặc quá hạn theo ngày lịch địa phương ({formatIsoDateVi(today)}). Mở mục Ôn tập để làm lượt kiểm tra độc lập cho từng mốc.
+                </p>
+              </>
+            ) : anyScheduleStarted ? (
+              <>
+                <p className="text-base font-semibold text-ok">
+                  Không có mốc quá hạn hôm nay
+                </p>
+                <p className="text-sm text-muted leading-relaxed">
+                  Lịch ôn tập T0 / D0 / D1 / D7 / D30 đã được kích hoạt theo ngày lịch địa phương. Bạn có thể xem chi tiết tiến độ ngưỡng pilot và mốc duy trì D7/D30 trong mục Ôn tập.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-base font-semibold text-ink">Chưa có lịch ôn</p>
+                <p className="text-sm text-muted leading-relaxed">
+                  Lịch ôn T0 / D0 / D1 / D7 / D30 chỉ được chốt khi bạn làm bài đầu vào T0 hoặc chọn bắt đầu chốt lịch học. Ứng dụng không tạo chuỗi ngày học hay phần trăm tiến độ giả.
+                </p>
+              </>
+            )}
           </div>
 
           <div>
@@ -212,7 +277,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               onClick={onNavigateReview}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-line bg-surface-subtle px-4 text-sm font-semibold text-ink hover:bg-brand-soft/60 hover:text-brand transition-colors whitespace-nowrap shrink-0"
             >
-              <span>Xem thông tin mục Ôn tập</span>
+              <span>Mở lịch Ôn tập</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>

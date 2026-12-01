@@ -20,39 +20,69 @@ import {
   type CompletedQuizAttempt,
   type QuizDraft,
 } from '../../domain/quiz';
+import { getTodayLocalDate, type ReviewPhase } from '../../domain/review';
+import type { ActiveDraftLock } from '../../domain/routeGuard';
 
 interface LessonQuizTabProps {
   lesson: LessonPackage;
   activeDraft: QuizDraft | null;
   history: CompletedQuizAttempt[];
+  firstStudyLocalDate: string | null;
+  preferredPhase: ReviewPhase;
+  activeDraftLock: ActiveDraftLock | null;
   onSaveDraft: (draft: QuizDraft | null) => void;
   onFinalizeAttempt: (attempt: CompletedQuizAttempt) => void;
   onRequestExitWithHelp: () => void;
+  onReturnToLockedDraft: () => void;
   onOpenReference: (refId: string) => void;
 }
+
+const PHASE_OPTIONS: ReadonlyArray<{ value: ReviewPhase; label: string }> = [
+  { value: 'T0', label: 'T0 · Đầu vào (baseline)' },
+  { value: 'D0', label: 'D0 · Ngày bắt đầu' },
+  { value: 'D1', label: 'D1 · Ôn +1 ngày' },
+  { value: 'D7', label: 'D7 · Duy trì +7 ngày' },
+  { value: 'D30', label: 'D30 · Duy trì +30 ngày' },
+  { value: 'extra', label: 'Luyện thêm (không gắn mốc)' },
+];
 
 export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
   lesson,
   activeDraft,
   history,
+  firstStudyLocalDate,
+  preferredPhase,
+  activeDraftLock,
   onSaveDraft,
   onFinalizeAttempt,
   onRequestExitWithHelp,
+  onReturnToLockedDraft,
   onOpenReference,
 }) => {
   const [shuffleNext, setShuffleNext] = React.useState<boolean>(false);
+  const [selectedPhase, setSelectedPhase] = React.useState<ReviewPhase>(preferredPhase);
   const [validationMessage, setValidationMessage] = React.useState<string | null>(null);
   const [latestCompleted, setLatestCompleted] = React.useState<CompletedQuizAttempt | null>(null);
+
+  React.useEffect(() => {
+    setSelectedPhase(preferredPhase);
+  }, [preferredPhase]);
 
   React.useEffect(() => {
     setValidationMessage(null);
     setLatestCompleted(null);
   }, [lesson.id]);
 
+  const blockedByOtherDraft =
+    Boolean(activeDraftLock) &&
+    (!activeDraft || activeDraft.attemptId !== activeDraftLock?.attemptId);
+
   const startNewAttempt = () => {
+    if (blockedByOtherDraft) return;
     const attemptId = `quiz-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const draft: QuizDraft = {
       attemptId,
+      phase: selectedPhase,
       startedAt: new Date().toISOString(),
       assisted: false,
       shuffleOptions: shuffleNext,
@@ -142,6 +172,9 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
 
   const handleFinalizeScore = () => {
     if (!activeDraft || !activeDraft.submittedAt) return;
+    // Prevent double finalize of the same attemptId
+    if (history.some((a) => a.attemptId === activeDraft.attemptId)) return;
+
     const evaluation = evaluateQuizAttempt(
       lesson.quiz,
       lesson.review,
@@ -150,11 +183,14 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
       activeDraft.assisted
     );
 
+    const now = new Date();
     const completed: CompletedQuizAttempt = {
       attemptId: activeDraft.attemptId,
+      phase: activeDraft.phase,
       startedAt: activeDraft.startedAt,
       submittedAt: activeDraft.submittedAt,
-      finalizedAt: new Date().toISOString(),
+      finalizedAt: now.toISOString(),
+      finalizedLocalDate: getTodayLocalDate(now),
       assisted: activeDraft.assisted,
       score: evaluation.score,
       maxScore: evaluation.maxScore,
@@ -183,7 +219,7 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <span className="text-brand">Phiên tự kiểm tra đang diễn ra</span>
+                <span className="text-brand">Phiên tự kiểm tra · Mốc {activeDraft.phase}</span>
                 <span aria-hidden="true" className="text-muted">·</span>
                 <span className="tabular-nums text-ink">
                   Hoàn thành {answeredCount}/{lesson.quiz.length} câu
@@ -191,7 +227,7 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
                 {activeDraft.assisted && (
                   <>
                     <span aria-hidden="true" className="text-muted">·</span>
-                    <span className="text-warn">Có trợ giúp (Assisted)</span>
+                    <span className="text-warn">Có trợ giúp (Assisted — không đổi lại độc lập)</span>
                   </>
                 )}
               </div>
@@ -200,6 +236,8 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
               </h2>
               <p className="text-sm text-muted">
                 Đáp án và giải thích từ nguồn được ẩn trên giao diện trong khi làm để hỗ trợ tự học nghiêm túc. Bản nháp tự lưu khi tải lại trang.
+                {activeDraft.assisted &&
+                  ' Lượt này đã ghi nhận Có trợ giúp nên bạn có thể mở lại tài liệu rồi quay lại hoàn tất bất cứ lúc nào.'}
               </p>
             </div>
 
@@ -617,6 +655,58 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
           </p>
         </div>
 
+        {blockedByOtherDraft && activeDraftLock && (
+          <div
+            role="alert"
+            className="rounded-xl border border-warn-border bg-warn-soft p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-warn"
+          >
+            <span>
+              Đang có một lượt{' '}
+              <strong>{activeDraftLock.kind === 'quiz' ? 'Trắc nghiệm' : 'Thực hành'}</strong> chưa
+              nộp ({activeDraftLock.lessonId}). Mỗi hồ sơ chỉ giữ một lượt nháp chưa nộp tại một thời điểm.
+            </span>
+            <button
+              type="button"
+              onClick={onReturnToLockedDraft}
+              className="inline-flex min-h-[40px] items-center rounded-xl bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0"
+            >
+              Quay lại lượt đang làm
+            </button>
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <label htmlFor="quiz-phase-select" className="block text-xs font-semibold text-ink">
+            Chọn mốc ghi nhận cho lượt tự kiểm này:
+          </label>
+          <select
+            id="quiz-phase-select"
+            value={selectedPhase}
+            onChange={(e) => setSelectedPhase(e.target.value as ReviewPhase)}
+            className="w-full sm:w-auto min-h-[44px] rounded-xl border border-line bg-surface-subtle px-3.5 text-sm font-medium text-ink focus:border-brand focus:bg-surface"
+          >
+            {PHASE_OPTIONS.map((opt) => (
+              <option
+                key={opt.value}
+                value={opt.value}
+                disabled={
+                  !firstStudyLocalDate &&
+                  (opt.value === 'D1' || opt.value === 'D7' || opt.value === 'D30')
+                }
+              >
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-muted">
+            {selectedPhase === 'T0'
+              ? 'Mốc T0 chỉ ghi nhận mức đầu vào (baseline) và chốt ngày bắt đầu học; không tính đạt bài.'
+              : !firstStudyLocalDate && selectedPhase === 'D0'
+              ? 'Chốt lượt D0 đầu tiên sẽ bỏ qua T0 và chốt ngày bắt đầu học là hôm nay.'
+              : 'Mỗi mốc D0/D1/D7/D30 yêu cầu lượt làm riêng biệt; hệ thống không dùng lại một lượt cho nhiều mốc.'}
+          </p>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
           <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-medium text-ink">
             <input
@@ -631,15 +721,20 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
 
           <button
             type="button"
+            disabled={blockedByOtherDraft}
             onClick={startNewAttempt}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-brand px-5 text-sm sm:text-base font-semibold text-white hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-brand px-5 text-sm sm:text-base font-semibold text-white hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
           >
             {history.length > 0 ? (
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
             ) : (
               <Play className="h-4 w-4" aria-hidden="true" />
             )}
-            <span>{history.length > 0 ? 'Làm lượt tự kiểm mới' : 'Bắt đầu tự kiểm tra'}</span>
+            <span>
+              {history.length > 0
+                ? `Làm lượt mới (${selectedPhase})`
+                : `Bắt đầu tự kiểm (${selectedPhase})`}
+            </span>
           </button>
         </div>
       </section>
@@ -661,7 +756,8 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
               >
                 <div className="space-y-0.5">
                   <div className="font-semibold text-ink tabular-nums">
-                    Lượt #{history.length - idx} · {attempt.score}/{attempt.maxScore} điểm (tự đối chiếu)
+                    Lượt #{history.length - idx} · Mốc {attempt.phase} · {attempt.score}/
+                    {attempt.maxScore} điểm (tự đối chiếu)
                   </div>
                   <div className="text-xs text-muted">
                     {new Date(attempt.finalizedAt).toLocaleString('vi-VN')}
@@ -671,10 +767,18 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
                 </div>
                 <span
                   className={`text-xs font-semibold ${
-                    attempt.passedIndependent ? 'text-ok' : 'text-warn'
+                    attempt.phase === 'T0'
+                      ? 'text-muted'
+                      : attempt.passedIndependent
+                      ? 'text-ok'
+                      : 'text-warn'
                   }`}
                 >
-                  {attempt.passedIndependent ? 'Đạt độc lập' : 'Chưa đạt độc lập'}
+                  {attempt.phase === 'T0'
+                    ? 'Đầu vào (không tính đạt)'
+                    : attempt.passedIndependent
+                    ? 'Đạt độc lập'
+                    : 'Chưa đạt độc lập'}
                 </span>
               </li>
             ))}

@@ -47,6 +47,7 @@ export interface CompletedPracticeAttempt {
   startedAt: string;
   submittedAt: string;
   finalizedAt: string;
+  finalizedLocalDate: string;
   assisted: boolean;
   selectedRowIds: string[];
   baseDebtVnd: number | null;
@@ -79,6 +80,25 @@ export function parseMillionsInputToVnd(raw: string): number | null {
   return combined;
 }
 
+export function formatVndToMillionsInput(amountVnd: number | null): string {
+  if (amountVnd === null || !Number.isSafeInteger(amountVnd) || amountVnd < 0) return '';
+  const whole = Math.floor(amountVnd / 1_000_000);
+  const rem = amountVnd % 1_000_000;
+  if (rem === 0) return String(whole);
+  const frac = String(rem).padStart(6, '0').replace(/0+$/, '');
+  return `${whole}.${frac}`;
+}
+
+/**
+ * Evaluates a practice attempt strictly against package case rows, variant math, and
+ * learner rubric self-verification. No keyword matching or LLM grading.
+ *
+ * Critical rules (A.2 / N01-N03):
+ * - Right total with wrong row selection NEVER satisfies base credit and flags critical error.
+ * - Missing exclusion reason, 3-gate reason, or variant reason blocks independent pass.
+ * - Unconfirmed critical rubric items (exclusion reasoning / 3-gate reasoning when present)
+ *   flag critical error and block independent pass.
+ */
 export function evaluatePracticeAttempt(
   practiceCase: LessonCase,
   review: LessonReviewConfig,
@@ -109,28 +129,50 @@ export function evaluatePracticeAttempt(
   const rubricMax = review.practiceMax;
   const rubricCount = review.practiceRubric.length;
 
-  // Compute rubric score from learner self-check, with objective gating on numeric/row criteria
+  const hasExclusionText = draft.exclusionReasonText.trim().length > 0;
+  const hasThreeGatesText = draft.threeGatesText.trim().length > 0;
+  const hasVariantText = draft.variantReasonText.trim().length > 0;
+
+  // Compute rubric score from learner self-check, strictly gated by objective criteria and written text
   let rubricScore = 0;
+  const awarded: boolean[] = [];
   for (let i = 0; i < rubricCount; i++) {
     const confirmed = Boolean(draft.rubricConfirmed[i]);
-    if (!confirmed) continue;
-    // Item 0 typically covers base total & rows (enforce N03: wrong rows cannot claim full base credit)
+    let canAward = confirmed;
+
+    // Item 0: base debt total & exact row selection (enforces N03)
     if (i === 0 && (!baseDebtExactMatch || !selectedRowsExactMatch)) {
-      continue;
+      canAward = false;
     }
-    // Last item covers variant total if variant exists
-    if (i === rubricCount - 1 && !variantDebtExactMatch) {
-      continue;
+    // Item 1: exclusion reasoning requires written explanation
+    if (i === 1 && !hasExclusionText) {
+      canAward = false;
     }
-    rubricScore += 1;
+    // Item 2: 3-gate reasoning requires written explanation
+    if (i === 2 && !hasThreeGatesText) {
+      canAward = false;
+    }
+    // Last item: variant total & written explanation
+    if (i === rubricCount - 1 && (!variantDebtExactMatch || !hasVariantText)) {
+      canAward = false;
+    }
+
+    awarded.push(canAward);
+    if (canAward) rubricScore += 1;
   }
+
+  // Key exclusion & 3-gate rubric confirmation required to avoid critical reasoning omission
+  const keyReasoningRubricMissing =
+    (rubricCount >= 2 && !awarded[1]) || (rubricCount >= 3 && !awarded[2]);
 
   const hasCriticalError =
     !selectedRowsExactMatch ||
     !baseDebtExactMatch ||
     !variantDebtExactMatch ||
-    draft.exclusionReasonText.trim().length === 0 ||
-    draft.threeGatesText.trim().length === 0;
+    !hasExclusionText ||
+    !hasThreeGatesText ||
+    !hasVariantText ||
+    keyReasoningRubricMissing;
 
   const passedIndependent =
     !draft.assisted &&

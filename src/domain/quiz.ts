@@ -1,4 +1,5 @@
 import type { LessonReviewConfig, QuizItem } from '../content/types';
+import type { ReviewPhase } from './review';
 
 export interface QuizQuestionResponse {
   selectedOptionId?: string;
@@ -33,6 +34,7 @@ export interface QuizAttemptEvaluation {
 
 export interface QuizDraft {
   attemptId: string;
+  phase: ReviewPhase;
   startedAt: string;
   assisted: boolean;
   shuffleOptions: boolean;
@@ -44,9 +46,11 @@ export interface QuizDraft {
 
 export interface CompletedQuizAttempt {
   attemptId: string;
+  phase: ReviewPhase;
   startedAt: string;
   submittedAt: string;
   finalizedAt: string;
+  finalizedLocalDate: string;
   assisted: boolean;
   score: number;
   maxScore: number;

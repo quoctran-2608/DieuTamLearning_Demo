@@ -15,43 +15,231 @@ import {
   X,
 } from 'lucide-react';
 import {
+  commitImportedLessonPackage,
   computeCatalogStats,
   createInitialContentRegistry,
   getFirstAvailableLessonEntry,
-  tryImportLessonPackage,
+  previewImportLessonPackage,
+  removeImportedLessonPackage,
   type ContentRegistryState,
+  type PackageImportPreview,
 } from './content/catalogStore';
 import type { LessonPackage, LessonTabId, ValidationResult } from './content/types';
+import type { ReviewPhase } from './domain/review';
+import {
+  evaluateRouteGuard,
+  getLockedRouteForDraft,
+  type ActiveDraftLock,
+} from './domain/routeGuard';
+import {
+  DEFAULT_PROFILE,
+  createEmptyGuidedRecord,
+  findActiveUnsubmittedDraftAcrossProfile,
+  loadAllLessonRecords,
+  loadGuidedStudyRecord,
+  markDraftAssistedInRecord,
+  resetLessonProgressInStorage,
+  saveGuidedStudyRecord,
+  type CorruptRecordEntry,
+  type GuidedStudyRecord,
+} from './storage/localStore';
+import {
+  applyProgressImport,
+  type ConflictResolutionStrategy,
+  type ProgressImportAnalysis,
+} from './storage/progressTransfer';
 import { buildHashPath, parseHashRoute, type AppRoute } from './ui/router';
 import { HomeView } from './ui/HomeView';
 import { CatalogView } from './ui/CatalogView';
-import { LessonWorkspace, type ActiveAttemptSignal } from './ui/lesson/LessonWorkspace';
-import { ReviewPlaceholderView } from './ui/ReviewPlaceholderView';
+import { LessonWorkspace } from './ui/lesson/LessonWorkspace';
+import { ReviewView } from './ui/ReviewView';
 import { SettingsView } from './ui/SettingsView';
+
+interface PendingGuardIntercept {
+  lockedRoute: Extract<AppRoute, { name: 'lesson' }>;
+  attemptedRoute: AppRoute;
+  draftKind: 'quiz' | 'practice';
+  draftLessonId: string;
+}
+
+function getSafeWindowHash(): string {
+  return typeof window !== 'undefined' ? window.location.hash : '';
+}
 
 export default function App() {
   const [registry, setRegistry] = React.useState<ContentRegistryState>(() =>
     createInitialContentRegistry()
   );
-  const [route, setRoute] = React.useState<AppRoute>(() =>
-    parseHashRoute(window.location.hash)
-  );
-  const [tabletMenuOpen, setTabletMenuOpen] = React.useState(false);
-  const [activeAttempt, setActiveAttempt] = React.useState<ActiveAttemptSignal | null>(null);
-  const [pendingExternalRoute, setPendingExternalRoute] = React.useState<AppRoute | null>(null);
-  const [externalExitCounter, setExternalExitCounter] = React.useState(0);
 
+  // Synchronously hydrate & deeply validate ALL lesson records BEFORE first render
+  const initialStorageBoot = React.useMemo(
+    () => loadAllLessonRecords(registry.lessons, DEFAULT_PROFILE),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const [recordsByLessonId, setRecordsByLessonId] = React.useState<
+    Record<string, GuidedStudyRecord>
+  >(() => initialStorageBoot.recordsByLessonId);
+  const [corruptByLessonId, setCorruptByLessonId] = React.useState<
+    Record<string, CorruptRecordEntry>
+  >(() => initialStorageBoot.corruptByLessonId);
+  const [storageAvailable, setStorageAvailable] = React.useState<boolean>(
+    () => initialStorageBoot.storageAvailable
+  );
+  const [storageErrorMessage, setStorageErrorMessage] = React.useState<string | null>(
+    () => initialStorageBoot.storageErrorMessage
+  );
+
+  // Compute initial active draft lock synchronously so deep links / reloads NEVER flash help/answers
+  const initialGuardState = React.useMemo(() => {
+    const parsedInitial = parseHashRoute(getSafeWindowHash());
+    const initialLock = findActiveUnsubmittedDraftAcrossProfile(
+      initialStorageBoot.recordsByLessonId
+    );
+    const guard = evaluateRouteGuard(parsedInitial, initialLock);
+    if (guard.decision === 'intercept' && initialLock) {
+      return {
+        route: guard.lockedRoute as AppRoute,
+        intercept: {
+          lockedRoute: guard.lockedRoute,
+          attemptedRoute: guard.attemptedRoute,
+          draftKind: initialLock.kind,
+          draftLessonId: initialLock.lessonId,
+        } as PendingGuardIntercept,
+      };
+    }
+    return {
+      route: parsedInitial,
+      intercept: null as PendingGuardIntercept | null,
+    };
+  }, [initialStorageBoot.recordsByLessonId]);
+
+  const [route, setRoute] = React.useState<AppRoute>(() => initialGuardState.route);
+  const [pendingGuardIntercept, setPendingGuardIntercept] =
+    React.useState<PendingGuardIntercept | null>(() => initialGuardState.intercept);
+  const [tabletMenuOpen, setTabletMenuOpen] = React.useState(false);
+  const [preferredQuizPhaseByLesson, setPreferredQuizPhaseByLesson] = React.useState<
+    Record<string, ReviewPhase>
+  >({});
+
+  // Keep latest state in refs for synchronous hashchange + guard enforcement without loops
+  const recordsRef = React.useRef(recordsByLessonId);
+  recordsRef.current = recordsByLessonId;
+
+  const registryRef = React.useRef(registry);
+  registryRef.current = registry;
+
+  const corruptRef = React.useRef(corruptByLessonId);
+  corruptRef.current = corruptByLessonId;
+
+  const activeDraftLock = React.useMemo(
+    () => findActiveUnsubmittedDraftAcrossProfile(recordsByLessonId),
+    [recordsByLessonId]
+  );
+  const activeDraftLockRef = React.useRef<ActiveDraftLock | null>(activeDraftLock);
+  activeDraftLockRef.current = activeDraftLock;
+
+  const suppressNextHashChangeRef = React.useRef(false);
+
+  const syncHashSilently = React.useCallback((targetRoute: AppRoute) => {
+    if (typeof window === 'undefined') return;
+    const targetHash = buildHashPath(targetRoute);
+    if (window.location.hash !== targetHash) {
+      suppressNextHashChangeRef.current = true;
+      window.location.hash = targetHash;
+    }
+  }, []);
+
+  // Align URL bar on boot if an initial deep link / reload was intercepted by the route guard
   React.useEffect(() => {
-    const onHashChange = () => {
-      setRoute(parseHashRoute(window.location.hash));
+    if (initialGuardState.intercept) {
+      syncHashSilently(initialGuardState.intercept.lockedRoute);
+    }
+  }, [initialGuardState.intercept, syncHashSilently]);
+
+  const commitNavigate = React.useCallback(
+    (next: AppRoute) => {
+      setPendingGuardIntercept(null);
+      setRoute(next);
       setTabletMenuOpen(false);
+      syncHashSilently(next);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [syncHashSilently]
+  );
+
+  /**
+   * Single centralized route guard for ALL internal navigation vectors:
+   * buttons, tabs, drawer, direct hash edit, browser Back/Forward, deep link, reload.
+   */
+  const requestNavigate = React.useCallback(
+    (targetRoute: AppRoute) => {
+      const lock = activeDraftLockRef.current;
+      const decision = evaluateRouteGuard(targetRoute, lock);
+
+      if (decision.decision === 'allow') {
+        commitNavigate(targetRoute);
+        return;
+      }
+
+      // Intercept BEFORE rendering help/answers: pin to lockedRoute & restore hash cleanly
+      setTabletMenuOpen(false);
+      setRoute(decision.lockedRoute);
+      syncHashSilently(decision.lockedRoute);
+      if (lock) {
+        setPendingGuardIntercept({
+          lockedRoute: decision.lockedRoute,
+          attemptedRoute: decision.attemptedRoute,
+          draftKind: lock.kind,
+          draftLessonId: lock.lessonId,
+        });
+      }
+    },
+    [commitNavigate, syncHashSilently]
+  );
+
+  // Intercept direct hash edits and browser Back/Forward via the EXACT SAME centralized guard
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      if (suppressNextHashChangeRef.current) {
+        suppressNextHashChangeRef.current = false;
+        return;
+      }
+      const parsed = parseHashRoute(window.location.hash);
+      const lock = activeDraftLockRef.current;
+      const decision = evaluateRouteGuard(parsed, lock);
+
+      if (decision.decision === 'allow') {
+        setPendingGuardIntercept(null);
+        setRoute(parsed);
+        setTabletMenuOpen(false);
+        return;
+      }
+
+      // Restore locked hash immediately without triggering another prompt; keep locked view rendered
+      syncHashSilently(decision.lockedRoute);
+      setRoute(decision.lockedRoute);
+      setTabletMenuOpen(false);
+      if (lock) {
+        setPendingGuardIntercept({
+          lockedRoute: decision.lockedRoute,
+          attemptedRoute: decision.attemptedRoute,
+          draftKind: lock.kind,
+          draftLessonId: lock.lessonId,
+        });
+      }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [syncHashSilently]);
 
+  // Escape key closes tablet drawer
   React.useEffect(() => {
-    if (!tabletMenuOpen) return;
+    if (!tabletMenuOpen || typeof window === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setTabletMenuOpen(false);
     };
@@ -59,45 +247,55 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [tabletMenuOpen]);
 
-  const commitNavigate = React.useCallback((next: AppRoute) => {
-    const targetHash = buildHashPath(next);
-    if (window.location.hash !== targetHash) {
-      window.location.hash = targetHash;
-    } else {
-      setRoute(next);
-    }
-    setTabletMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  const handleUpdateStudyRecord = React.useCallback(
+    (lesson: LessonPackage, nextRecord: GuidedStudyRecord) => {
+      const nextMap = { ...recordsRef.current, [lesson.id]: nextRecord };
+      recordsRef.current = nextMap;
+      activeDraftLockRef.current = findActiveUnsubmittedDraftAcrossProfile(nextMap);
+      setRecordsByLessonId(nextMap);
 
-  const navigate = React.useCallback(
-    (next: AppRoute) => {
-      if (
-        activeAttempt &&
-        route.name === 'lesson' &&
-        (next.name !== 'lesson' || next.lessonId !== activeAttempt.lessonId)
-      ) {
-        setPendingExternalRoute(next);
-        setExternalExitCounter((c) => c + 1);
-        setTabletMenuOpen(false);
-        return;
+      const isQuarantined = Boolean(corruptRef.current[lesson.id]);
+      const res = saveGuidedStudyRecord(lesson, nextRecord, DEFAULT_PROFILE, {
+        allowOverwriteCorrupt: !isQuarantined,
+      });
+      if (!res.saved && res.errorMessage) {
+        if (!isQuarantined) {
+          setStorageAvailable(false);
+        }
+        setStorageErrorMessage(res.errorMessage);
+      } else if (res.saved) {
+        setStorageAvailable(true);
+        setStorageErrorMessage(null);
       }
-      commitNavigate(next);
     },
-    [activeAttempt, route.name, commitNavigate]
+    []
   );
 
-  const handleExternalExitConfirmed = React.useCallback(() => {
-    const target = pendingExternalRoute;
-    setPendingExternalRoute(null);
-    if (target) {
-      commitNavigate(target);
-    }
-  }, [pendingExternalRoute, commitNavigate]);
+  // Confirm assisted exit: persist assisted=true SYNCHRONOUSLY BEFORE navigating (zero double prompt / zero loop)
+  const handleConfirmAssistedNavigation = React.useCallback(() => {
+    const intercept = pendingGuardIntercept;
+    if (!intercept) return;
 
-  const handleExternalExitCancelled = React.useCallback(() => {
-    setPendingExternalRoute(null);
-  }, []);
+    const lesson = registryRef.current.lessons[intercept.draftLessonId];
+    const currentRec = recordsRef.current[intercept.draftLessonId];
+    if (lesson && currentRec) {
+      const assistedRec = markDraftAssistedInRecord(currentRec, intercept.draftKind);
+      handleUpdateStudyRecord(lesson, assistedRec);
+    }
+
+    const target = intercept.attemptedRoute;
+    setPendingGuardIntercept(null);
+    commitNavigate(target);
+  }, [pendingGuardIntercept, handleUpdateStudyRecord, commitNavigate]);
+
+  const handleCancelAssistedNavigation = React.useCallback(() => {
+    const intercept = pendingGuardIntercept;
+    setPendingGuardIntercept(null);
+    if (intercept) {
+      syncHashSilently(intercept.lockedRoute);
+      setRoute(intercept.lockedRoute);
+    }
+  }, [pendingGuardIntercept, syncHashSilently]);
 
   const catalog = registry.catalog;
   const stats = React.useMemo(() => computeCatalogStats(catalog), [catalog]);
@@ -110,39 +308,163 @@ export default function App() {
     [registry.lessons]
   );
 
-  const handleImportPackageJson = React.useCallback(
-    (jsonText: string): ValidationResult<LessonPackage> => {
-      let result!: ValidationResult<LessonPackage>;
-      setRegistry((prev) => {
-        const outcome = tryImportLessonPackage(prev, jsonText);
-        result = outcome.result;
-        return outcome.nextState;
-      });
-      return result;
+  // Package import preview / commit / remove
+  const handlePreviewPackageJson = React.useCallback(
+    (jsonText: string): PackageImportPreview =>
+      previewImportLessonPackage(registryRef.current, jsonText),
+    []
+  );
+
+  const handleCommitPackage = React.useCallback(
+    (
+      pkg: LessonPackage,
+      validation: ValidationResult<LessonPackage>
+    ): { persisted: boolean; persistWarning: string | null } => {
+      const outcome = commitImportedLessonPackage(registryRef.current, pkg, validation);
+      registryRef.current = outcome.nextState;
+      setRegistry(outcome.nextState);
+
+      // Hydrate or initialize study record for the newly loaded package (respecting contentVersion isolation)
+      const loaded = loadGuidedStudyRecord(pkg, DEFAULT_PROFILE);
+      const nextRecords = { ...recordsRef.current, [pkg.id]: loaded.record };
+      recordsRef.current = nextRecords;
+      setRecordsByLessonId(nextRecords);
+      if (loaded.status === 'corrupt_data' && loaded.rawCorruptPayload !== null) {
+        const nextCorrupt = {
+          ...corruptRef.current,
+          [pkg.id]: {
+            storageKey: `dtlearning:v1:${DEFAULT_PROFILE}:${pkg.courseId}:${pkg.id}:${pkg.contentVersion}`,
+            lessonId: pkg.id,
+            rawPayload: loaded.rawCorruptPayload,
+            errors: loaded.validationErrors,
+          },
+        };
+        corruptRef.current = nextCorrupt;
+        setCorruptByLessonId(nextCorrupt);
+      }
+
+      return {
+        persisted: outcome.persisted,
+        persistWarning: outcome.persistWarning,
+      };
     },
     []
   );
 
+  const handleRemoveImportedPackage = React.useCallback((lessonId: string) => {
+    const nextReg = removeImportedLessonPackage(registryRef.current, lessonId);
+    registryRef.current = nextReg;
+    setRegistry(nextReg);
+  }, []);
+
+  // Progress import apply
+  const handleApplyProgressImport = React.useCallback(
+    (
+      analysis: ProgressImportAnalysis,
+      strategy: ConflictResolutionStrategy
+    ): { savedAll: boolean; errorMessage: string | null } => {
+      const merged = applyProgressImport(analysis, strategy, recordsRef.current);
+      recordsRef.current = merged;
+      activeDraftLockRef.current = findActiveUnsubmittedDraftAcrossProfile(merged);
+      setRecordsByLessonId(merged);
+
+      let savedAll = true;
+      let firstError: string | null = null;
+      for (const lessonId of analysis.lessonIdsMatched) {
+        const lesson = registryRef.current.lessons[lessonId];
+        const rec = merged[lessonId];
+        if (!lesson || !rec) continue;
+        const res = saveGuidedStudyRecord(lesson, rec, DEFAULT_PROFILE, {
+          allowOverwriteCorrupt: true,
+        });
+        if (!res.saved) {
+          savedAll = false;
+          firstError = firstError ?? res.errorMessage;
+        } else if (corruptRef.current[lessonId]) {
+          const nextCorrupt = { ...corruptRef.current };
+          delete nextCorrupt[lessonId];
+          corruptRef.current = nextCorrupt;
+          setCorruptByLessonId(nextCorrupt);
+        }
+      }
+      return { savedAll, errorMessage: firstError };
+    },
+    []
+  );
+
+  // Scoped resets (NEVER deletes content packages)
+  const handleResetLessonProgress = React.useCallback((lessonId: string) => {
+    const lesson = registryRef.current.lessons[lessonId];
+    if (!lesson) return;
+    const { record } = resetLessonProgressInStorage(lesson, DEFAULT_PROFILE);
+    const nextRecords = { ...recordsRef.current, [lessonId]: record };
+    recordsRef.current = nextRecords;
+    activeDraftLockRef.current = findActiveUnsubmittedDraftAcrossProfile(nextRecords);
+    setRecordsByLessonId(nextRecords);
+
+    if (corruptRef.current[lessonId]) {
+      const nextCorrupt = { ...corruptRef.current };
+      delete nextCorrupt[lessonId];
+      corruptRef.current = nextCorrupt;
+      setCorruptByLessonId(nextCorrupt);
+    }
+  }, []);
+
+  const handleResetAllProgress = React.useCallback(() => {
+    const nextRecords: Record<string, GuidedStudyRecord> = {};
+    for (const [lessonId, lesson] of Object.entries(registryRef.current.lessons)) {
+      const { record } = resetLessonProgressInStorage(lesson, DEFAULT_PROFILE);
+      nextRecords[lessonId] = record;
+    }
+    recordsRef.current = nextRecords;
+    activeDraftLockRef.current = null;
+    setRecordsByLessonId(nextRecords);
+    corruptRef.current = {};
+    setCorruptByLessonId({});
+  }, []);
+
+  const handleClearCorruptRecord = React.useCallback(
+    (lessonId: string) => {
+      handleResetLessonProgress(lessonId);
+    },
+    [handleResetLessonProgress]
+  );
+
+  // Navigation helpers (ALL routed through centralized requestNavigate)
   const handleOpenLesson = React.useCallback(
     (lessonId: string, tab: LessonTabId = 'bai-giang') => {
-      navigate({ name: 'lesson', lessonId, tab });
+      requestNavigate({ name: 'lesson', lessonId, tab });
     },
-    [navigate]
+    [requestNavigate]
   );
+
+  const handleLaunchQuizPhase = React.useCallback(
+    (lessonId: string, phase: ReviewPhase) => {
+      setPreferredQuizPhaseByLesson((prev) => ({ ...prev, [lessonId]: phase }));
+      requestNavigate({ name: 'lesson', lessonId, tab: 'trac-nghiem' });
+    },
+    [requestNavigate]
+  );
+
+  const handleReturnToLockedDraft = React.useCallback(() => {
+    const lock = activeDraftLockRef.current;
+    if (!lock) return;
+    requestNavigate(getLockedRouteForDraft(lock));
+  }, [requestNavigate]);
 
   const handleOpenPrimaryLesson = React.useCallback(() => {
     if (firstAvailableEntry) {
-      navigate({ name: 'lesson', lessonId: firstAvailableEntry.id, tab: 'bai-giang' });
+      requestNavigate({ name: 'lesson', lessonId: firstAvailableEntry.id, tab: 'bai-giang' });
     } else if (catalog) {
-      navigate({ name: 'course', courseId: catalog.courseId });
+      requestNavigate({ name: 'course', courseId: catalog.courseId });
     }
-  }, [firstAvailableEntry, catalog, navigate]);
+  }, [firstAvailableEntry, catalog, requestNavigate]);
 
   const handleNavigateCourse = React.useCallback(() => {
     if (catalog) {
-      navigate({ name: 'course', courseId: catalog.courseId });
+      requestNavigate({ name: 'course', courseId: catalog.courseId });
     }
-  }, [catalog, navigate]);
+  }, [catalog, requestNavigate]);
 
   // If seed catalog failed validation, fail closed cleanly without mock data
   if (!catalog || !registry.catalogResult.valid) {
@@ -175,7 +497,7 @@ export default function App() {
       shortLabel: 'Trang chủ',
       icon: Home,
       active: route.name === 'home',
-      onClick: () => navigate({ name: 'home' }),
+      onClick: () => requestNavigate({ name: 'home' }),
     },
     {
       id: 'course',
@@ -199,7 +521,7 @@ export default function App() {
       shortLabel: 'Ôn tập',
       icon: CalendarClock,
       active: route.name === 'review',
-      onClick: () => navigate({ name: 'review' }),
+      onClick: () => requestNavigate({ name: 'review' }),
     },
     {
       id: 'settings',
@@ -207,26 +529,32 @@ export default function App() {
       shortLabel: 'Cài đặt',
       icon: Settings,
       active: route.name === 'settings',
-      onClick: () => navigate({ name: 'settings' }),
+      onClick: () => requestNavigate({ name: 'settings' }),
     },
   ];
 
   const renderMainContent = () => {
-    if (route.name === 'home') {
+    // Defense-in-depth: never render non-locked route while an unsubmitted non-assisted draft exists
+    const guardCheck = evaluateRouteGuard(route, activeDraftLock);
+    const safeRoute: AppRoute =
+      guardCheck.decision === 'intercept' ? guardCheck.lockedRoute : route;
+
+    if (safeRoute.name === 'home') {
       return (
         <HomeView
           catalog={catalog}
           stats={stats}
           lessons={registry.lessons}
+          recordsByLessonId={recordsByLessonId}
           firstAvailableEntry={firstAvailableEntry}
           onOpenLesson={(id) => handleOpenLesson(id, 'bai-giang')}
           onNavigateCatalog={handleNavigateCourse}
-          onNavigateReview={() => navigate({ name: 'review' })}
+          onNavigateReview={() => requestNavigate({ name: 'review' })}
         />
       );
     }
 
-    if (route.name === 'course') {
+    if (safeRoute.name === 'course') {
       return (
         <CatalogView
           catalog={catalog}
@@ -237,16 +565,16 @@ export default function App() {
       );
     }
 
-    if (route.name === 'lesson') {
-      const activeLesson = registry.lessons[route.lessonId];
+    if (safeRoute.name === 'lesson') {
+      const activeLesson = registry.lessons[safeRoute.lessonId];
       if (!activeLesson) {
-        const catalogMeta = catalog.lessons.find((l) => l.id === route.lessonId);
+        const catalogMeta = catalog.lessons.find((l) => l.id === safeRoute.lessonId);
         return (
           <section className="max-w-2xl rounded-2xl border border-line bg-surface p-6 sm:p-8 space-y-4">
             <h1 className="text-xl font-bold text-ink">
               {catalogMeta
                 ? `${catalogMeta.id} — ${catalogMeta.title}`
-                : `Không tìm thấy bài học ${route.lessonId}`}
+                : `Không tìm thấy bài học ${safeRoute.lessonId}`}
             </h1>
             <p className="text-sm sm:text-base text-muted leading-relaxed">
               {catalogMeta?.availability === 'draft_source_only'
@@ -277,28 +605,47 @@ export default function App() {
         );
       }
 
+      const lessonRecord =
+        recordsByLessonId[activeLesson.id] ??
+        createEmptyGuidedRecord(activeLesson, DEFAULT_PROFILE);
+      const defaultPhase: ReviewPhase =
+        preferredQuizPhaseByLesson[activeLesson.id] ??
+        (lessonRecord.firstStudyLocalDate ? 'D0' : 'T0');
+
       return (
         <LessonWorkspace
           catalog={catalog}
           lesson={activeLesson}
-          activeTab={route.tab}
+          activeTab={safeRoute.tab}
+          studyRecord={lessonRecord}
+          corruptEntry={corruptByLessonId[activeLesson.id] ?? null}
+          storageWarning={!storageAvailable ? storageErrorMessage : null}
+          activeDraftLock={activeDraftLock}
+          preferredQuizPhase={defaultPhase}
           availableLessonIds={availableLessonIds}
-          onSelectTab={(tab) => navigate({ name: 'lesson', lessonId: activeLesson.id, tab })}
+          onUpdateStudyRecord={handleUpdateStudyRecord}
+          onSelectTab={(tab) =>
+            requestNavigate({ name: 'lesson', lessonId: activeLesson.id, tab })
+          }
           onNavigateCourse={handleNavigateCourse}
           onOpenLesson={(id) => handleOpenLesson(id, 'bai-giang')}
-          onActiveAttemptChange={setActiveAttempt}
-          externalExitRequestCounter={externalExitCounter}
-          onExternalExitConfirmed={handleExternalExitConfirmed}
-          onExternalExitCancelled={handleExternalExitCancelled}
+          onOpenSettings={() => requestNavigate({ name: 'settings' })}
+          onLaunchQuizPhase={handleLaunchQuizPhase}
+          onReturnToLockedDraft={handleReturnToLockedDraft}
         />
       );
     }
 
-    if (route.name === 'review') {
+    if (safeRoute.name === 'review') {
       return (
-        <ReviewPlaceholderView
+        <ReviewView
+          catalog={catalog}
+          lessons={registry.lessons}
+          recordsByLessonId={recordsByLessonId}
           firstAvailableEntry={firstAvailableEntry}
-          onOpenLesson={(id) => handleOpenLesson(id, 'bai-giang')}
+          activeDraftLock={activeDraftLock}
+          onOpenLessonTab={(lessonId, tab) => handleOpenLesson(lessonId, tab)}
+          onLaunchMilestoneQuiz={handleLaunchQuizPhase}
           onNavigateCatalog={handleNavigateCourse}
         />
       );
@@ -306,9 +653,21 @@ export default function App() {
 
     return (
       <SettingsView
+        profile={DEFAULT_PROFILE}
         registry={registry}
         stats={stats}
-        onImportPackageJson={handleImportPackageJson}
+        recordsByLessonId={recordsByLessonId}
+        corruptByLessonId={corruptByLessonId}
+        storageAvailable={storageAvailable}
+        storageErrorMessage={storageErrorMessage}
+        activeDraftLock={activeDraftLock}
+        onPreviewPackageJson={handlePreviewPackageJson}
+        onCommitPackage={handleCommitPackage}
+        onRemoveImportedPackage={handleRemoveImportedPackage}
+        onApplyProgressImport={handleApplyProgressImport}
+        onResetLessonProgress={handleResetLessonProgress}
+        onResetAllProgress={handleResetAllProgress}
+        onClearCorruptRecord={handleClearCorruptRecord}
         onOpenLesson={(id) => handleOpenLesson(id, 'bai-giang')}
       />
     );
@@ -328,7 +687,6 @@ export default function App() {
       <header className="xl:hidden sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-xs">
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2 min-w-0">
-            {/* Tablet drawer toggle (768px - 1199px) */}
             <button
               type="button"
               onClick={() => setTabletMenuOpen(true)}
@@ -340,7 +698,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => navigate({ name: 'home' })}
+              onClick={() => requestNavigate({ name: 'home' })}
               className="text-left text-base sm:text-lg font-extrabold tracking-tight whitespace-nowrap shrink-0"
             >
               <span className="text-ink">DIỆU TÂM</span>{' '}
@@ -358,7 +716,12 @@ export default function App() {
 
       {/* Tablet Slide-Over Rail Drawer */}
       {tabletMenuOpen && (
-        <div className="xl:hidden fixed inset-0 z-40 flex" role="dialog" aria-modal="true" aria-label="Điều hướng chính">
+        <div
+          className="xl:hidden fixed inset-0 z-40 flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Điều hướng chính"
+        >
           <div
             className="fixed inset-0 bg-ink/35"
             onClick={() => setTabletMenuOpen(false)}
@@ -414,7 +777,6 @@ export default function App() {
 
       {/* Main Layout Container: Desktop Left Rail (248px) + Workspace */}
       <div className="mx-auto flex w-full max-w-[1440px] flex-1">
-        {/* Desktop Persistent Left Rail (>=1280px) */}
         <aside
           aria-label="Thanh điều hướng chính"
           className="hidden xl:flex w-[248px] shrink-0 flex-col border-r border-line bg-surface/65 px-4 py-6 sticky top-0 h-dvh"
@@ -422,7 +784,7 @@ export default function App() {
           <div className="px-2 pb-5 border-b border-line">
             <button
               type="button"
-              onClick={() => navigate({ name: 'home' })}
+              onClick={() => requestNavigate({ name: 'home' })}
               className="text-left block w-full"
             >
               <div className="text-[17px] font-extrabold tracking-tight whitespace-nowrap">
@@ -458,7 +820,7 @@ export default function App() {
           <div className="pt-4 border-t border-line px-2 space-y-1.5 text-xs text-muted leading-relaxed">
             <div className="font-semibold text-warn">Thử nghiệm nội bộ (Pilot)</div>
             <p>
-              Nguồn pháp lý chưa duyệt chuyên gia; video YouTube chưa duyệt lời thoại; xuất bản đang khóa.
+              Nguồn pháp lý chưa duyệt chuyên gia; video YouTube mới chưa đối chiếu/duyệt; xuất bản đang khóa.
             </p>
           </div>
         </aside>
@@ -478,13 +840,13 @@ export default function App() {
         </div>
       </div>
 
-      {/* Mobile Fixed Bottom Navigation (<768px) */}
+      {/* Mobile Fixed Bottom Navigation (<768px) — includes Ôn tập cleanly */}
       <nav
         aria-label="Điều hướng di động"
         className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur-xs safe-pb"
       >
-        <div className="grid grid-cols-4 px-2 pt-1.5">
-          {[navItems[0], navItems[1], navItems[2], navItems[4]].map((item) => {
+        <div className="grid grid-cols-5 px-1 pt-1.5">
+          {navItems.map((item) => {
             const Icon = item.icon;
             return (
               <button
@@ -492,7 +854,7 @@ export default function App() {
                 type="button"
                 onClick={item.onClick}
                 aria-current={item.active ? 'page' : undefined}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold transition-colors ${
+                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] font-semibold transition-colors ${
                   item.active ? 'text-brand bg-brand-soft/60' : 'text-muted hover:text-ink'
                 }`}
               >
@@ -503,6 +865,62 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      {/* Centralized App-Level Assisted Exit Confirmation Modal */}
+      {pendingGuardIntercept && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="central-assist-exit-title"
+        >
+          <div
+            className="fixed inset-0 bg-ink/40 backdrop-blur-[1px]"
+            onClick={handleCancelAssistedNavigation}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warn-soft text-warn">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5">
+                <h2 id="central-assist-exit-title" className="text-lg font-bold text-ink">
+                  Xác nhận rời phiên tự kiểm tra?
+                </h2>
+                <p className="text-sm text-muted leading-relaxed">
+                  Bạn đang có lượt{' '}
+                  <strong>
+                    {pendingGuardIntercept.draftKind === 'quiz' ? 'Trắc nghiệm' : 'Thực hành'}
+                  </strong>{' '}
+                  chưa nộp ({pendingGuardIntercept.draftLessonId}). Nếu xác nhận rời sang mục khác, hệ thống sẽ lưu trạng thái{' '}
+                  <strong className="text-warn">Có trợ giúp (assisted = true)</strong> trước khi chuyển trang và vẫn giữ nguyên lựa chọn hiện có của bạn.
+                </p>
+                <p className="text-xs text-muted">
+                  Lượt đã ghi nhận assisted sẽ không tính đạt độc lập và không thể chuyển lại thành độc lập trong cùng lượt.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={handleCancelAssistedNavigation}
+                className="inline-flex min-h-[44px] items-center rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
+              >
+                Ở lại làm bài
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmAssistedNavigation}
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-warn-border bg-warn-soft px-4 text-sm font-semibold text-warn hover:bg-warn hover:text-white transition-colors"
+              >
+                Xác nhận rời &amp; ghi assisted
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

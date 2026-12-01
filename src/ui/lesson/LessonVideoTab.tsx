@@ -144,17 +144,17 @@ export const LessonVideoTab: React.FC<LessonVideoTabProps> = ({
           )}
         </div>
 
-        {/* Mandatory OVERRIDE + Gate 02 video review warning adjacent to player */}
+        {/* Mandatory Build 03 video honesty warning adjacent to player */}
         <div className="rounded-xl border border-warn-border bg-warn-soft px-4 py-3.5 text-warn space-y-1.5">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-1 text-sm">
               <p className="font-semibold">
-                Video YouTube đang ở trạng thái thử nghiệm, chưa duyệt hoàn toàn ({video.status} · transcript: {video.transcriptStatus})
+                Video YouTube mới chưa được đối chiếu &amp; duyệt ({video.status} · transcript: {video.transcriptStatus} · xuất bản đang khóa)
               </p>
               <p className="text-warn/95 leading-relaxed">{video.caption}</p>
               <p className="text-xs text-warn/90 leading-relaxed">
-                Ghi chú kiểm duyệt nội bộ: Đã có biên bản QA lời thoại R02 trên Google Drive nhưng còn điểm cần xác minh trực tiếp âm thanh; ứng dụng không tự nâng trạng thái phê duyệt.
+                Lưu ý kiểm duyệt: Liên kết YouTube hiện tại (ID: <code className="font-mono font-semibold">{video.videoId}</code>) chưa được đối chiếu với tệp MP4/SRT cũ; các biên bản QA lời thoại R01/R02 trước đây chỉ áp dụng cho bản video cũ và <strong>không</strong> phải bằng chứng duyệt cho video mới này.
               </p>
             </div>
           </div>
@@ -228,8 +228,8 @@ export const LessonVideoTab: React.FC<LessonVideoTabProps> = ({
         {/* Helpful note if YouTube embedding is blocked + QA document link + self-mark toggle */}
         <div className="rounded-xl border border-line bg-surface-subtle p-4 space-y-3 text-sm text-muted">
           <p className="leading-relaxed text-ink/90">
-            <strong className="font-semibold text-ink">Nếu trình phát không hiển thị hoặc báo hạn chế nhúng:</strong>{' '}
-            quyền riêng tư hoặc cài đặt cho phép nhúng của video do chủ kênh YouTube quản lý. Bạn có thể bấm{' '}
+            <strong className="font-semibold text-ink">Nếu trình phát báo lỗi nhúng (ví dụ mã 101 / 150 / 153) hoặc không hiển thị:</strong>{' '}
+            quyền riêng tư hoặc cài đặt cho phép nhúng do chủ kênh YouTube quản lý. Bạn hãy bấm{' '}
             <strong className="font-semibold text-ink">“Mở trên YouTube”</strong> hoặc học đầy đủ bằng{' '}
             <strong className="font-semibold text-ink">Bài giảng</strong> và{' '}
             <strong className="font-semibold text-ink">Sơ đồ</strong> mà không bị chặn tiến độ.

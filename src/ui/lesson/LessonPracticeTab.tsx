@@ -21,14 +21,18 @@ import {
   type CompletedPracticeAttempt,
   type PracticeDraft,
 } from '../../domain/practice';
+import { getTodayLocalDate } from '../../domain/review';
+import type { ActiveDraftLock } from '../../domain/routeGuard';
 
 interface LessonPracticeTabProps {
   lesson: LessonPackage;
   activeDraft: PracticeDraft | null;
   history: CompletedPracticeAttempt[];
+  activeDraftLock: ActiveDraftLock | null;
   onSaveDraft: (draft: PracticeDraft | null) => void;
   onFinalizeAttempt: (attempt: CompletedPracticeAttempt) => void;
   onRequestExitWithHelp: () => void;
+  onReturnToLockedDraft: () => void;
   onOpenReference: (refId: string) => void;
 }
 
@@ -52,9 +56,11 @@ export const LessonPracticeTab: React.FC<LessonPracticeTabProps> = ({
   lesson,
   activeDraft,
   history,
+  activeDraftLock,
   onSaveDraft,
   onFinalizeAttempt,
   onRequestExitWithHelp,
+  onReturnToLockedDraft,
   onOpenReference,
 }) => {
   const practiceCase = React.useMemo(
@@ -79,7 +85,12 @@ export const LessonPracticeTab: React.FC<LessonPracticeTabProps> = ({
     );
   }
 
+  const blockedByOtherDraft =
+    Boolean(activeDraftLock) &&
+    (!activeDraft || activeDraft.attemptId !== activeDraftLock?.attemptId);
+
   const startNewPractice = () => {
+    if (blockedByOtherDraft) return;
     const draft: PracticeDraft = {
       attemptId: `prac-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       caseId: practiceCase.id,
@@ -162,14 +173,19 @@ export const LessonPracticeTab: React.FC<LessonPracticeTabProps> = ({
 
   const handleFinalizePractice = () => {
     if (!activeDraft || !activeDraft.submittedAt) return;
+    // Prevent double finalize of the same attemptId
+    if (history.some((a) => a.attemptId === activeDraft.attemptId)) return;
+
     const evalResult = evaluatePracticeAttempt(practiceCase, lesson.review, activeDraft);
+    const now = new Date();
 
     const completed: CompletedPracticeAttempt = {
       attemptId: activeDraft.attemptId,
       caseId: practiceCase.id,
       startedAt: activeDraft.startedAt,
       submittedAt: activeDraft.submittedAt,
-      finalizedAt: new Date().toISOString(),
+      finalizedAt: now.toISOString(),
+      finalizedLocalDate: getTodayLocalDate(now),
       assisted: activeDraft.assisted,
       selectedRowIds: activeDraft.selectedRowIds,
       baseDebtVnd: evalResult.objective.parsedBaseDebtVnd,
@@ -602,6 +618,11 @@ export const LessonPracticeTab: React.FC<LessonPracticeTabProps> = ({
                         Không thể xác nhận mục này vì số liệu hoặc tập dòng chọn chưa khớp đáp án.
                       </div>
                     )}
+                    {!disabled && (idx === 1 || idx === 2) && !activeDraft.rubricConfirmed[idx] && (
+                      <div className="text-xs text-warn">
+                        Tiêu chí lập luận trọng yếu: nếu chưa xác nhận đạt lý do loại trừ / bộ lọc 3 cửa, bài thực hành chưa đạt ngưỡng độc lập.
+                      </div>
+                    )}
                   </div>
                 </label>
               );
@@ -720,10 +741,31 @@ export const LessonPracticeTab: React.FC<LessonPracticeTabProps> = ({
           </p>
         </div>
 
+        {blockedByOtherDraft && activeDraftLock && (
+          <div
+            role="alert"
+            className="rounded-xl border border-warn-border bg-warn-soft p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-warn"
+          >
+            <span>
+              Đang có một lượt{' '}
+              <strong>{activeDraftLock.kind === 'quiz' ? 'Trắc nghiệm' : 'Thực hành'}</strong> chưa
+              nộp ({activeDraftLock.lessonId}). Hãy hoàn tất lượt đang làm trước khi mở bài thực hành mới.
+            </span>
+            <button
+              type="button"
+              onClick={onReturnToLockedDraft}
+              className="inline-flex min-h-[40px] items-center rounded-xl bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0"
+            >
+              Quay lại lượt đang làm
+            </button>
+          </div>
+        )}
+
         <button
           type="button"
+          disabled={blockedByOtherDraft}
           onClick={startNewPractice}
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-brand px-5 text-sm sm:text-base font-semibold text-white hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-brand px-5 text-sm sm:text-base font-semibold text-white hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
         >
           {history.length > 0 ? (
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
