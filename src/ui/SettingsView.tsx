@@ -21,10 +21,15 @@ import { getTodayLocalDate } from '../domain/review';
 import type { ActiveDraftLock } from '../domain/routeGuard';
 import { evaluateLessonGovernance } from '../domain/statusGuard';
 import { isYouTubeVideo } from '../domain/video';
-import type { CorruptRecordEntry, GuidedStudyRecord } from '../storage/localStore';
+import {
+  listAllOtherContentVersionKeysForLessons,
+  type CorruptRecordEntry,
+  type GuidedStudyRecord,
+} from '../storage/localStore';
 import {
   analyzeProgressImport,
   exportProgressBundle,
+  previewAndValidateMergedImport,
   type ConflictResolutionStrategy,
   type ProgressImportAnalysis,
 } from '../storage/progressTransfer';
@@ -35,6 +40,7 @@ interface SettingsViewProps {
   stats: CatalogStats;
   recordsByLessonId: Record<string, GuidedStudyRecord>;
   corruptByLessonId: Record<string, CorruptRecordEntry>;
+  migrationNotesByLessonId?: Record<string, string[]>;
   storageAvailable: boolean;
   storageErrorMessage: string | null;
   activeDraftLock: ActiveDraftLock | null;
@@ -47,7 +53,7 @@ interface SettingsViewProps {
   onApplyProgressImport: (
     analysis: ProgressImportAnalysis,
     strategy: ConflictResolutionStrategy
-  ) => { savedAll: boolean; errorMessage: string | null };
+  ) => { applied: boolean; savedAll: boolean; errors: string[]; errorMessage: string | null };
   onResetLessonProgress: (lessonId: string) => void;
   onResetAllProgress: () => void;
   onClearCorruptRecord: (lessonId: string) => void;
@@ -72,6 +78,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   stats,
   recordsByLessonId,
   corruptByLessonId,
+  migrationNotesByLessonId = {},
   storageAvailable,
   storageErrorMessage,
   activeDraftLock,
@@ -221,12 +228,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     e.target.value = '';
   };
 
+  const postMergePreview = React.useMemo(() => {
+    if (!progressAnalysis || !progressAnalysis.valid) return null;
+    return previewAndValidateMergedImport(
+      progressAnalysis,
+      conflictStrategy,
+      recordsByLessonId,
+      registry.lessons,
+      profile
+    );
+  }, [progressAnalysis, conflictStrategy, recordsByLessonId, registry.lessons, profile]);
+
+  const otherVersionStorageKeys = React.useMemo(
+    () => listAllOtherContentVersionKeysForLessons(registry.lessons, profile),
+    [registry.lessons, profile, recordsByLessonId]
+  );
+
   const handleConfirmProgressImport = () => {
     if (!progressAnalysis || !progressAnalysis.valid) return;
     const res = onApplyProgressImport(progressAnalysis, conflictStrategy);
+    if (!res.applied) {
+      setProgressApplyNotice(
+        `Đã từ chối gộp tiến độ để bảo vệ dữ liệu hiện tại: ${res.errorMessage ?? res.errors.join(' | ')}`
+      );
+      return;
+    }
     setProgressApplyNotice(
       res.savedAll
-        ? `Đã áp dụng tiến độ cho ${progressAnalysis.lessonIdsMatched.join(', ')} (thêm ${progressAnalysis.newAttemptCount} lượt mới, bỏ trùng ${progressAnalysis.deduplicatedAttemptCount} lượt giống hệt).`
+        ? `Đã áp dụng tiến độ cho phiên bản đang hoạt động (${progressAnalysis.lessonIdsMatched.join(', ')}): thêm ${progressAnalysis.newAttemptCount} lượt mới, bỏ trùng ${progressAnalysis.deduplicatedAttemptCount} lượt giống hệt.`
         : `Đã cập nhật tiến độ trên bộ nhớ tạm. ${res.errorMessage ?? ''}`
     );
     setProgressAnalysis(null);
@@ -234,6 +263,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const corruptEntries = Object.values(corruptByLessonId);
+  const migrationNoteEntries = Object.entries(migrationNotesByLessonId).filter(
+    ([, notes]) => notes.length > 0
+  );
 
   return (
     <div className="space-y-6 max-w-[960px]">
@@ -352,16 +384,58 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
+      {/* Transparent migration notes if pre-Patch-5C early attempts were converted on boot */}
+      {migrationNoteEntries.length > 0 && (
+        <section
+          role="status"
+          className="rounded-2xl border border-warn-border bg-warn-soft p-5 space-y-2.5 text-sm text-warn"
+        >
+          <div className="font-bold">
+            Đã chuẩn hóa minh bạch dữ liệu tiến độ cũ khi khởi động
+          </div>
+          {migrationNoteEntries.map(([lessonId, notes]) => (
+            <div key={lessonId} className="space-y-1 text-xs">
+              <div className="font-semibold text-ink">{lessonId}</div>
+              <ul className="list-disc pl-5 space-y-0.5">
+                {notes.map((n, idx) => (
+                  <li key={idx}>{n}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+
       {/* Progress JSON Export & Import */}
       <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-5">
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <h2 className="text-lg font-bold text-ink">
-            Xuất &amp; Nhập tiến độ học (JSON)
+            Xuất &amp; Nhập tiến độ học (JSON · Chỉ phiên bản nội dung hiện tại)
           </h2>
           <p className="text-sm text-muted leading-relaxed">
-            Xuất trực tiếp từ trạng thái đang chạy (hoạt động cả khi <code className="font-mono">localStorage</code> bị chặn/đầy). Khi nhập, hệ thống kiểm tra toàn bộ cấu trúc, tính lại điểm từ bài làm gốc (không tin điểm ghi sẵn trong tệp), chống trùng <code className="font-mono">attemptId</code> và hiển thị xung đột để bạn chọn trước khi áp dụng.
+            <strong className="text-ink">Phạm vi rõ ràng:</strong> Chức năng Xuất / Nhập chỉ áp dụng cho{' '}
+            <strong className="text-ink">
+              phiên bản nội dung (<code className="font-mono">contentVersion</code>) đang hoạt động
+            </strong>{' '}
+            của các bài học hiện tải — <strong>không phải</strong> bản sao lưu toàn bộ mọi phiên bản lịch sử cũ. Các bản ghi của phiên bản cũ trong trình duyệt luôn được giữ tách biệt và không cộng điểm sang phiên bản mới.
+          </p>
+          <p className="text-xs text-muted leading-relaxed">
+            Xuất trực tiếp từ trạng thái đang chạy (hoạt động cả khi <code className="font-mono">localStorage</code> bị chặn/đầy). Khi nhập, hệ thống kiểm tra nghiêm ngặt cả trước và sau khi gộp (tính lại điểm, giữ <code className="font-mono">assisted=true</code> không bao giờ hạ xuống độc lập, kiểm tra lịch mốc và giới hạn tối đa 1 nháp chưa nộp); nếu không thể gộp hợp lệ sẽ từ chối an toàn, không ghi đè dữ liệu tốt hay xóa bản lỗi gốc.
           </p>
         </div>
+
+        {otherVersionStorageKeys.length > 0 && (
+          <div className="rounded-xl border border-line bg-surface-subtle px-4 py-3 text-xs text-muted space-y-1">
+            <div className="font-semibold text-ink">
+              Đang bảo toàn riêng {otherVersionStorageKeys.length} khóa tiến độ thuộc contentVersion khác (không nằm trong tệp xuất hiện tại và không bị xóa khi đặt lại phiên bản hiện tại):
+            </div>
+            <ul className="list-disc pl-5 font-mono text-[11px] break-all">
+              {otherVersionStorageKeys.map((k) => (
+                <li key={k}>{k}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -543,11 +617,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
                   )}
 
+                  {postMergePreview && !postMergePreview.valid && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-danger/40 bg-danger-soft p-3.5 space-y-1.5 text-xs text-danger"
+                    >
+                      <div className="font-bold">
+                        Không thể gộp hợp lệ với phương án đang chọn (hệ thống từ chối trước khi ghi để bảo vệ dữ liệu hiện tại):
+                      </div>
+                      <ul className="list-disc pl-5 space-y-0.5">
+                        {postMergePreview.errors.map((err, idx) => (
+                          <li key={idx}>{err}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {postMergePreview && postMergePreview.warnings.length > 0 && (
+                    <ul className="list-disc pl-5 text-xs text-warn space-y-0.5">
+                      {postMergePreview.warnings.map((w, idx) => (
+                        <li key={idx}>{w}</li>
+                      ))}
+                    </ul>
+                  )}
+
                   <div className="flex flex-wrap gap-2.5 pt-1">
                     <button
                       type="button"
+                      disabled={Boolean(postMergePreview && !postMergePreview.valid)}
                       onClick={handleConfirmProgressImport}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-ok px-4 text-xs sm:text-sm font-semibold text-white hover:opacity-95"
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-ok px-4 text-xs sm:text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                       <span>Xác nhận áp dụng tiến độ</span>
@@ -856,13 +955,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         )}
       </section>
 
-      {/* Scoped Reset with explicit confirmation modal (NEVER deletes content repository) */}
+      {/* Scoped Reset with explicit confirmation modal (NEVER deletes content repository or older contentVersions) */}
       <section className="rounded-2xl border border-danger/30 bg-surface p-5 sm:p-6 space-y-4">
         <div className="space-y-1">
-          <h2 className="text-lg font-bold text-ink">Đặt lại tiến độ học theo phạm vi</h2>
+          <h2 className="text-lg font-bold text-ink">
+            Đặt lại tiến độ học theo phạm vi (chỉ contentVersion đang hoạt động)
+          </h2>
           <p className="text-sm text-muted leading-relaxed">
-            Chỉ xóa tiến độ học tập (đánh dấu đọc, flashcard, lịch sử lượt tự kiểm/thực hành, bản nháp và lịch ôn tập).{' '}
-            <strong className="text-ink">Không bao giờ xóa kho bài học hay gói dữ liệu nội dung.</strong>
+            Chỉ xóa tiến độ học tập của <strong className="text-ink">phiên bản nội dung đang hoạt động</strong> (đánh dấu đọc, flashcard, lịch sử lượt tự kiểm/thực hành, bản nháp và lịch ôn tập).{' '}
+            <strong className="text-ink">
+              Không bao giờ xóa kho bài học, gói dữ liệu nội dung hay dữ liệu của phiên bản nội dung cũ hơn.
+            </strong>
           </p>
         </div>
 

@@ -20,17 +20,36 @@ export interface MilestoneRecord {
   phase: 'T0' | ScheduledReviewPhase;
   dayOffset: number | null;
   scheduledDate: string | null;
+  /**
+   * For D0/D1/D7/D30: finalizedLocalDate of the FIRST valid independent passing attempt (or null).
+   * For T0: finalizedLocalDate of the first T0 baseline attempt (or null).
+   * Never overwritten by later retakes.
+   */
   actualDate: string | null;
   attemptIds: string[];
   skipped: boolean;
   missed: boolean;
 }
 
+export interface PhaseEligibility {
+  phase: ReviewPhase;
+  eligible: boolean;
+  reason: string | null;
+  scheduledDate: string | null;
+  opensOnDate: string | null;
+}
+
 export interface ComputedMilestoneView extends MilestoneRecord {
   status: MilestoneStatus;
+  /** Date of the first valid eligible independent passing attempt (or first T0 attempt); never overwritten by retakes */
+  achievedDate: string | null;
+  /** Date of the most recent valid attempt linked to this milestone (for informational display) */
+  latestAttemptDate: string | null;
   bestIndependentScore: number | null;
   latestAttempt: CompletedQuizAttempt | null;
   passedIndependent: boolean;
+  eligibleNow: boolean;
+  opensOnDate: string | null;
 }
 
 export type LessonLearningStatus =
@@ -119,6 +138,15 @@ export function getScheduledPhasesFromLesson(lesson: LessonPackage): Array<{
   }));
 }
 
+export function getExpectedDayOffset(
+  lesson: LessonPackage,
+  phase: 'T0' | ScheduledReviewPhase
+): number | null {
+  if (phase === 'T0') return null;
+  const found = getScheduledPhasesFromLesson(lesson).find((item) => item.phase === phase);
+  return found ? found.dayOffset : null;
+}
+
 export function createInitialMilestones(lesson: LessonPackage): MilestoneRecord[] {
   const t0: MilestoneRecord = {
     phase: 'T0',
@@ -165,10 +193,301 @@ export function scheduleMilestonesFromStartDate(
     return {
       ...prev,
       dayOffset: template.dayOffset,
-      // Keep original scheduledDate once set, or compute from locked firstStudyLocalDate
-      scheduledDate: prev.scheduledDate ?? scheduledDate,
+      // Always derive scheduledDate strictly from locked firstStudyLocalDate + review config offset
+      scheduledDate,
     };
   });
+}
+
+function compareAttemptsChronologically(a: CompletedQuizAttempt, b: CompletedQuizAttempt): number {
+  const dateCmp = compareLocalDates(a.finalizedLocalDate, b.finalizedLocalDate);
+  if (dateCmp !== 0) return dateCmp;
+  return a.finalizedAt.localeCompare(b.finalizedAt);
+}
+
+/**
+ * Centralized domain rule for whether a review phase is eligible on `todayLocalDate`.
+ * Enforced across UI selectors, ReviewView, LessonReviewTab, launch/start, finalize, summary, and validator.
+ */
+export function isPhaseEligibleForDate(
+  lesson: LessonPackage,
+  firstStudyLocalDate: string | null,
+  milestones: MilestoneRecord[],
+  phase: ReviewPhase,
+  todayLocalDate: string = getTodayLocalDate()
+): PhaseEligibility {
+  if (!isValidLocalDateString(todayLocalDate)) {
+    return {
+      phase,
+      eligible: false,
+      reason: 'Ngày địa phương không hợp lệ.',
+      scheduledDate: null,
+      opensOnDate: null,
+    };
+  }
+
+  if (phase === 'extra') {
+    return {
+      phase,
+      eligible: true,
+      reason: null,
+      scheduledDate: null,
+      opensOnDate: null,
+    };
+  }
+
+  if (phase === 'T0') {
+    if (firstStudyLocalDate !== null) {
+      return {
+        phase,
+        eligible: false,
+        reason: 'Ngày bắt đầu học đã được chốt; mốc đầu vào T0 chỉ dùng trước khi bắt đầu học.',
+        scheduledDate: null,
+        opensOnDate: null,
+      };
+    }
+    const t0 = milestones.find((m) => m.phase === 'T0');
+    if (t0?.skipped) {
+      return {
+        phase,
+        eligible: false,
+        reason: 'Mốc đầu vào T0 đã được bỏ qua.',
+        scheduledDate: null,
+        opensOnDate: null,
+      };
+    }
+    if (t0 && t0.attemptIds.length > 0) {
+      return {
+        phase,
+        eligible: false,
+        reason: 'Mốc đầu vào T0 đã được hoàn thành.',
+        scheduledDate: null,
+        opensOnDate: null,
+      };
+    }
+    return {
+      phase,
+      eligible: true,
+      reason: null,
+      scheduledDate: null,
+      opensOnDate: null,
+    };
+  }
+
+  const dayOffset = getExpectedDayOffset(lesson, phase);
+  if (dayOffset === null) {
+    return {
+      phase,
+      eligible: false,
+      reason: `Mốc ${phase} không nằm trong cấu hình ôn tập của bài học.`,
+      scheduledDate: null,
+      opensOnDate: null,
+    };
+  }
+
+  if (phase === 'D0') {
+    if (firstStudyLocalDate === null) {
+      return {
+        phase,
+        eligible: true,
+        reason: null,
+        scheduledDate: todayLocalDate,
+        opensOnDate: null,
+      };
+    }
+    const scheduledDate = addLocalCalendarDays(firstStudyLocalDate, dayOffset);
+    if (compareLocalDates(todayLocalDate, scheduledDate) < 0) {
+      return {
+        phase,
+        eligible: false,
+        reason: `Mốc D0 chỉ mở từ ngày ${scheduledDate}. Hãy dùng chế độ Luyện thêm (extra) nếu muốn ôn sớm.`,
+        scheduledDate,
+        opensOnDate: scheduledDate,
+      };
+    }
+    return {
+      phase,
+      eligible: true,
+      reason: null,
+      scheduledDate,
+      opensOnDate: null,
+    };
+  }
+
+  // D1, D7, D30 require locked firstStudyLocalDate AND todayLocalDate >= scheduledDate
+  if (firstStudyLocalDate === null) {
+    return {
+      phase,
+      eligible: false,
+      reason: `Cần chốt ngày bắt đầu học (làm T0, bỏ qua T0 hoặc hoàn thành D0) trước khi mở mốc ${phase}.`,
+      scheduledDate: null,
+      opensOnDate: null,
+    };
+  }
+
+  const scheduledDate = addLocalCalendarDays(firstStudyLocalDate, dayOffset);
+  if (compareLocalDates(todayLocalDate, scheduledDate) < 0) {
+    return {
+      phase,
+      eligible: false,
+      reason: `Mốc ${phase} chỉ mở từ ngày ${scheduledDate} (không thể hoàn thành trước hạn). Nếu muốn ôn sớm, hãy dùng chế độ Luyện thêm (extra — không tính mốc).`,
+      scheduledDate,
+      opensOnDate: scheduledDate,
+    };
+  }
+
+  return {
+    phase,
+    eligible: true,
+    reason: null,
+    scheduledDate,
+    opensOnDate: null,
+  };
+}
+
+/**
+ * Pure domain helper computing milestone actualDate from chronological valid attempts:
+ * - For D0/D1/D7/D30: finalizedLocalDate of the FIRST valid eligible independent passing attempt (or null).
+ * - For T0: finalizedLocalDate of the first T0 attempt (or null).
+ */
+export function computeMilestoneAchievedDate(
+  milestone: MilestoneRecord,
+  quizAttempts: CompletedQuizAttempt[]
+): string | null {
+  const attemptById = new Map(quizAttempts.map((a) => [a.attemptId, a]));
+  const eligible = milestone.attemptIds
+    .map((id) => attemptById.get(id))
+    .filter((a): a is CompletedQuizAttempt => {
+      if (!a) return false;
+      if (a.phase !== milestone.phase) return false;
+      if (milestone.phase !== 'T0') {
+        if (!milestone.scheduledDate) return false;
+        if (compareLocalDates(a.finalizedLocalDate, milestone.scheduledDate) < 0) return false;
+      }
+      return true;
+    })
+    .sort(compareAttemptsChronologically);
+
+  if (milestone.phase === 'T0') {
+    return eligible[0]?.finalizedLocalDate ?? null;
+  }
+
+  const firstPass = eligible.find(
+    (a) => !a.assisted && a.passedIndependent && !a.hasCriticalError
+  );
+  return firstPass?.finalizedLocalDate ?? null;
+}
+
+export interface QuizFinalizeTransitionInput {
+  firstStudyLocalDate: string | null;
+  milestones: MilestoneRecord[];
+  quizAttempts: CompletedQuizAttempt[];
+}
+
+export interface QuizFinalizeTransitionResult {
+  firstStudyLocalDate: string | null;
+  milestones: MilestoneRecord[];
+  quizAttempts: CompletedQuizAttempt[];
+  effectiveAttempt: CompletedQuizAttempt;
+  demotedToExtra: boolean;
+  notice: string | null;
+}
+
+/**
+ * Pure domain transition for finalizing a completed quiz attempt.
+ * - Uses the attempt's actual finalizedLocalDate (midnight-safe, never fakes dates).
+ * - Prevents duplicate attemptId finalization.
+ * - Re-enforces phase eligibility at finalize time; any early/ineligible milestone attempt
+ *   is preserved in history as 'extra' and NEVER attached to the milestone.
+ * - Locks actualDate strictly from the FIRST valid independent passing attempt (never overwritten by retakes).
+ */
+export function applyQuizAttemptFinalization(
+  lesson: LessonPackage,
+  state: QuizFinalizeTransitionInput,
+  attempt: CompletedQuizAttempt
+): QuizFinalizeTransitionResult {
+  if (state.quizAttempts.some((a) => a.attemptId === attempt.attemptId)) {
+    return {
+      firstStudyLocalDate: state.firstStudyLocalDate,
+      milestones: state.milestones,
+      quizAttempts: state.quizAttempts,
+      effectiveAttempt: attempt,
+      demotedToExtra: false,
+      notice: null,
+    };
+  }
+
+  const eligibility = isPhaseEligibleForDate(
+    lesson,
+    state.firstStudyLocalDate,
+    state.milestones,
+    attempt.phase,
+    attempt.finalizedLocalDate
+  );
+
+  if (!eligibility.eligible) {
+    const demoted: CompletedQuizAttempt = {
+      ...attempt,
+      phase: 'extra',
+    };
+    const normalizedMilestones = state.firstStudyLocalDate
+      ? scheduleMilestonesFromStartDate(lesson, state.milestones, state.firstStudyLocalDate)
+      : state.milestones;
+
+    return {
+      firstStudyLocalDate: state.firstStudyLocalDate,
+      milestones: normalizedMilestones,
+      quizAttempts: [...state.quizAttempts, demoted],
+      effectiveAttempt: demoted,
+      demotedToExtra: true,
+      notice:
+        eligibility.reason ??
+        `Lượt làm cho mốc ${attempt.phase} chưa đủ điều kiện ngày mở nên đã được lưu ở chế độ Luyện thêm (extra — không tính mốc).`,
+    };
+  }
+
+  let firstStudyLocalDate = state.firstStudyLocalDate;
+  let milestones = [...state.milestones];
+
+  if (firstStudyLocalDate === null && (attempt.phase === 'T0' || attempt.phase === 'D0')) {
+    firstStudyLocalDate = attempt.finalizedLocalDate;
+    milestones = scheduleMilestonesFromStartDate(lesson, milestones, firstStudyLocalDate);
+    if (attempt.phase === 'D0') {
+      milestones = milestones.map((m) => (m.phase === 'T0' ? { ...m, skipped: true } : m));
+    }
+  } else if (firstStudyLocalDate !== null) {
+    milestones = scheduleMilestonesFromStartDate(lesson, milestones, firstStudyLocalDate);
+  }
+
+  const nextQuizAttempts = [...state.quizAttempts, attempt];
+
+  if (attempt.phase !== 'extra') {
+    const alreadyUsedInAnyMilestone = milestones.some((m) =>
+      m.attemptIds.includes(attempt.attemptId)
+    );
+    if (!alreadyUsedInAnyMilestone) {
+      milestones = milestones.map((m) => {
+        if (m.phase !== attempt.phase) return m;
+        const updated: MilestoneRecord = {
+          ...m,
+          attemptIds: [...m.attemptIds, attempt.attemptId],
+        };
+        return {
+          ...updated,
+          actualDate: computeMilestoneAchievedDate(updated, nextQuizAttempts),
+        };
+      });
+    }
+  }
+
+  return {
+    firstStudyLocalDate,
+    milestones,
+    quizAttempts: nextQuizAttempts,
+    effectiveAttempt: attempt,
+    demotedToExtra: false,
+    notice: null,
+  };
 }
 
 export function evaluateLessonReviewSummary(
@@ -184,44 +503,80 @@ export function evaluateLessonReviewSummary(
     ? scheduleMilestonesFromStartDate(lesson, milestones, firstStudyLocalDate)
     : createInitialMilestones(lesson).map((tpl) => {
         const existing = milestones.find((m) => m.phase === tpl.phase);
-        return existing ? { ...tpl, ...existing } : tpl;
+        return existing
+          ? {
+              ...tpl,
+              ...existing,
+              dayOffset: tpl.dayOffset,
+              scheduledDate: null,
+            }
+          : tpl;
       });
 
   const computedMilestones: ComputedMilestoneView[] = normalizedMilestones.map((m) => {
-    const linkedAttempts = m.attemptIds
+    // Strictly enforce phase match AND finalizedLocalDate >= scheduledDate (never count early or mismatched attempts!)
+    const eligibleLinkedAttempts = m.attemptIds
       .map((id) => attemptById.get(id))
-      .filter((a): a is CompletedQuizAttempt => Boolean(a));
+      .filter((a): a is CompletedQuizAttempt => {
+        if (!a) return false;
+        if (a.phase !== m.phase) return false;
+        if (m.phase !== 'T0') {
+          if (!m.scheduledDate) return false;
+          if (compareLocalDates(a.finalizedLocalDate, m.scheduledDate) < 0) return false;
+        }
+        return true;
+      })
+      .sort(compareAttemptsChronologically);
 
     const latestAttempt =
-      linkedAttempts.length > 0 ? linkedAttempts[linkedAttempts.length - 1] : null;
-    const independentAttempts = linkedAttempts.filter((a) => !a.assisted);
-    const passingIndependent = independentAttempts.find((a) => a.passedIndependent) ?? null;
+      eligibleLinkedAttempts.length > 0
+        ? eligibleLinkedAttempts[eligibleLinkedAttempts.length - 1]
+        : null;
+    const latestAttemptDate = latestAttempt?.finalizedLocalDate ?? null;
+
+    const independentAttempts = eligibleLinkedAttempts.filter((a) => !a.assisted);
+    // Passing date MUST come from the FIRST valid eligible independent passing attempt (never overwritten by retakes)
+    const firstPassingIndependent =
+      independentAttempts.find((a) => a.passedIndependent && !a.hasCriticalError) ?? null;
+
     const bestIndependentScore =
       independentAttempts.length > 0
         ? Math.max(...independentAttempts.map((a) => a.score))
         : null;
 
+    const eligibility = isPhaseEligibleForDate(
+      lesson,
+      firstStudyLocalDate,
+      normalizedMilestones,
+      m.phase,
+      todayLocalDate
+    );
+
     let status: MilestoneStatus = 'unscheduled';
+    let achievedDate: string | null = null;
 
     if (m.phase === 'T0') {
       if (m.skipped) {
         status = 'skipped';
-      } else if (linkedAttempts.length > 0) {
+      } else if (eligibleLinkedAttempts.length > 0) {
         status = 'completed_on_time';
+        achievedDate = eligibleLinkedAttempts[0].finalizedLocalDate;
       } else {
         status = 'unscheduled';
       }
     } else if (!m.scheduledDate) {
       status = 'unscheduled';
-    } else if (passingIndependent) {
-      const doneDate = m.actualDate ?? passingIndependent.finalizedLocalDate;
+    } else if (firstPassingIndependent) {
+      achievedDate = firstPassingIndependent.finalizedLocalDate;
       status =
-        doneDate && compareLocalDates(doneDate, m.scheduledDate) > 0
+        compareLocalDates(achievedDate, m.scheduledDate) > 0
           ? 'completed_late'
           : 'completed_on_time';
+    } else if (m.skipped) {
+      status = 'skipped';
     } else if (m.missed) {
       status = 'missed';
-    } else if (linkedAttempts.length > 0) {
+    } else if (eligibleLinkedAttempts.length > 0) {
       const cmp = compareLocalDates(todayLocalDate, m.scheduledDate);
       status = cmp > 0 ? 'overdue' : 'attempted_not_passed';
     } else {
@@ -233,10 +588,15 @@ export function evaluateLessonReviewSummary(
 
     return {
       ...m,
+      actualDate: achievedDate,
+      achievedDate,
+      latestAttemptDate,
       status,
       bestIndependentScore,
       latestAttempt,
-      passedIndependent: m.phase === 'T0' ? false : Boolean(passingIndependent),
+      passedIndependent: m.phase === 'T0' ? false : Boolean(firstPassingIndependent),
+      eligibleNow: eligibility.eligible,
+      opensOnDate: eligibility.opensOnDate,
     };
   });
 
@@ -258,7 +618,10 @@ export function evaluateLessonReviewSummary(
     .filter(
       (m): m is ComputedMilestoneView & { phase: ScheduledReviewPhase } =>
         m.phase !== 'T0' &&
-        (m.status === 'due' || m.status === 'overdue' || m.status === 'attempted_not_passed')
+        (m.status === 'due' ||
+          m.status === 'overdue' ||
+          m.status === 'attempted_not_passed' ||
+          m.status === 'missed')
     )
     .map((m) => m.phase);
 
@@ -266,12 +629,13 @@ export function evaluateLessonReviewSummary(
   if (!firstStudyLocalDate && quizAttempts.length === 0 && practiceAttempts.length === 0) {
     learningStatus = 'chua_hoc';
   } else if (pilotThresholdMet) {
-    // Even if pilot threshold is met, if D7 or D30 is currently due/overdue, flag cần ôn for maintenance
     const retentionDue =
       d7?.status === 'due' ||
       d7?.status === 'overdue' ||
+      d7?.status === 'missed' ||
       d30?.status === 'due' ||
-      d30?.status === 'overdue';
+      d30?.status === 'overdue' ||
+      d30?.status === 'missed';
     learningStatus = retentionDue ? 'can_on' : 'dat_nguong_pilot';
   } else if (dueOrOverduePhases.length > 0) {
     learningStatus = 'can_on';
@@ -307,20 +671,20 @@ export function getMilestoneStatusLabel(status: MilestoneStatus): string {
     case 'unscheduled':
       return 'Chưa chốt mốc';
     case 'upcoming':
-      return 'Sắp tới';
+      return 'Chưa tới hạn mở';
     case 'due':
       return 'Đến hạn hôm nay';
     case 'overdue':
       return 'Quá hạn — cần ôn';
     case 'completed_on_time':
-      return 'Đã hoàn thành đúng hạn';
+      return 'Đã đạt đúng hạn';
     case 'completed_late':
-      return 'Đã hoàn thành (muộn so với lịch)';
+      return 'Đã đạt (làm bù muộn hơn lịch)';
     case 'attempted_not_passed':
       return 'Đã làm — chưa đạt ngưỡng độc lập';
     case 'skipped':
-      return 'Đã bỏ qua (không tính điểm)';
+      return 'Đã bỏ qua (không tính đạt)';
     case 'missed':
-      return 'Bỏ lỡ mốc';
+      return 'Bỏ lỡ mốc (có thể làm bù muộn)';
   }
 }

@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   FileText,
   History,
+  Info,
   LogOut,
   Play,
   RotateCcw,
@@ -20,16 +21,25 @@ import {
   type CompletedQuizAttempt,
   type QuizDraft,
 } from '../../domain/quiz';
-import { getTodayLocalDate, type ReviewPhase } from '../../domain/review';
+import {
+  getTodayLocalDate,
+  isPhaseEligibleForDate,
+  type MilestoneRecord,
+  type ReviewPhase,
+} from '../../domain/review';
 import type { ActiveDraftLock } from '../../domain/routeGuard';
+import { formatIsoDateVi } from '../../domain/statusGuard';
 
 interface LessonQuizTabProps {
   lesson: LessonPackage;
   activeDraft: QuizDraft | null;
   history: CompletedQuizAttempt[];
   firstStudyLocalDate: string | null;
+  milestones?: MilestoneRecord[];
+  todayLocalDate?: string;
   preferredPhase: ReviewPhase;
   activeDraftLock: ActiveDraftLock | null;
+  lastFinalizeNotice?: string | null;
   onSaveDraft: (draft: QuizDraft | null) => void;
   onFinalizeAttempt: (attempt: CompletedQuizAttempt) => void;
   onRequestExitWithHelp: () => void;
@@ -43,7 +53,7 @@ const PHASE_OPTIONS: ReadonlyArray<{ value: ReviewPhase; label: string }> = [
   { value: 'D1', label: 'D1 · Ôn +1 ngày' },
   { value: 'D7', label: 'D7 · Duy trì +7 ngày' },
   { value: 'D30', label: 'D30 · Duy trì +30 ngày' },
-  { value: 'extra', label: 'Luyện thêm (không gắn mốc)' },
+  { value: 'extra', label: 'Luyện thêm (extra — không tính mốc)' },
 ];
 
 export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
@@ -51,22 +61,53 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
   activeDraft,
   history,
   firstStudyLocalDate,
+  milestones = [],
+  todayLocalDate,
   preferredPhase,
   activeDraftLock,
+  lastFinalizeNotice,
   onSaveDraft,
   onFinalizeAttempt,
   onRequestExitWithHelp,
   onReturnToLockedDraft,
   onOpenReference,
 }) => {
+  const effectiveToday = todayLocalDate ?? getTodayLocalDate();
+
+  const eligibilityByPhase = React.useMemo(() => {
+    const map = {} as Record<ReviewPhase, ReturnType<typeof isPhaseEligibleForDate>>;
+    for (const opt of PHASE_OPTIONS) {
+      map[opt.value] = isPhaseEligibleForDate(
+        lesson,
+        firstStudyLocalDate,
+        milestones,
+        opt.value,
+        effectiveToday
+      );
+    }
+    return map;
+  }, [lesson, firstStudyLocalDate, milestones, effectiveToday]);
+
+  const resolveEligiblePhase = React.useCallback(
+    (candidate: ReviewPhase): ReviewPhase => {
+      if (eligibilityByPhase[candidate]?.eligible) return candidate;
+      if (eligibilityByPhase.D0?.eligible) return 'D0';
+      if (eligibilityByPhase.T0?.eligible) return 'T0';
+      return 'extra';
+    },
+    [eligibilityByPhase]
+  );
+
   const [shuffleNext, setShuffleNext] = React.useState<boolean>(false);
-  const [selectedPhase, setSelectedPhase] = React.useState<ReviewPhase>(preferredPhase);
+  const [selectedPhase, setSelectedPhase] = React.useState<ReviewPhase>(() =>
+    resolveEligiblePhase(preferredPhase)
+  );
   const [validationMessage, setValidationMessage] = React.useState<string | null>(null);
   const [latestCompleted, setLatestCompleted] = React.useState<CompletedQuizAttempt | null>(null);
 
   React.useEffect(() => {
-    setSelectedPhase(preferredPhase);
-  }, [preferredPhase]);
+    setSelectedPhase(resolveEligiblePhase(preferredPhase));
+  }, [preferredPhase, resolveEligiblePhase]);
 
   React.useEffect(() => {
     setValidationMessage(null);
@@ -77,8 +118,26 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
     Boolean(activeDraftLock) &&
     (!activeDraft || activeDraft.attemptId !== activeDraftLock?.attemptId);
 
+  const selectedEligibility = eligibilityByPhase[selectedPhase];
+
   const startNewAttempt = () => {
     if (blockedByOtherDraft) return;
+    const nowToday = todayLocalDate ?? getTodayLocalDate();
+    const check = isPhaseEligibleForDate(
+      lesson,
+      firstStudyLocalDate,
+      milestones,
+      selectedPhase,
+      nowToday
+    );
+    if (!check.eligible) {
+      setValidationMessage(
+        check.reason ??
+          `Mốc ${selectedPhase} chưa đủ điều kiện mở hôm nay. Vui lòng chọn Luyện thêm (extra — không tính mốc).`
+      );
+      return;
+    }
+
     const attemptId = `quiz-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const draft: QuizDraft = {
       attemptId,
@@ -190,7 +249,7 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
       startedAt: activeDraft.startedAt,
       submittedAt: activeDraft.submittedAt,
       finalizedAt: now.toISOString(),
-      finalizedLocalDate: getTodayLocalDate(now),
+      finalizedLocalDate: todayLocalDate ?? getTodayLocalDate(now),
       assisted: activeDraft.assisted,
       score: evaluation.score,
       maxScore: evaluation.maxScore,
@@ -581,6 +640,16 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
   // STATE 3: Lobby + Latest Finalized Summary + Attempt History
   return (
     <div className="space-y-6">
+      {lastFinalizeNotice && (
+        <div
+          role="status"
+          className="rounded-xl border border-warn-border bg-warn-soft px-4 py-3 text-sm text-warn flex items-start gap-2"
+        >
+          <Info className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{lastFinalizeNotice}</span>
+        </div>
+      )}
+
       {latestCompleted && (
         <section
           className={`rounded-2xl border p-5 sm:p-6 space-y-3 ${
@@ -675,6 +744,16 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
           </div>
         )}
 
+        {validationMessage && (
+          <div
+            role="alert"
+            className="rounded-xl border border-danger/35 bg-danger-soft px-4 py-3 text-sm font-medium text-danger flex items-start gap-2"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{validationMessage}</span>
+          </div>
+        )}
+
         <div className="space-y-2">
           <label htmlFor="quiz-phase-select" className="block text-xs font-semibold text-ink">
             Chọn mốc ghi nhận cho lượt tự kiểm này:
@@ -682,28 +761,38 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
           <select
             id="quiz-phase-select"
             value={selectedPhase}
-            onChange={(e) => setSelectedPhase(e.target.value as ReviewPhase)}
+            onChange={(e) => {
+              setSelectedPhase(e.target.value as ReviewPhase);
+              setValidationMessage(null);
+            }}
             className="w-full sm:w-auto min-h-[44px] rounded-xl border border-line bg-surface-subtle px-3.5 text-sm font-medium text-ink focus:border-brand focus:bg-surface"
           >
-            {PHASE_OPTIONS.map((opt) => (
-              <option
-                key={opt.value}
-                value={opt.value}
-                disabled={
-                  !firstStudyLocalDate &&
-                  (opt.value === 'D1' || opt.value === 'D7' || opt.value === 'D30')
-                }
-              >
-                {opt.label}
-              </option>
-            ))}
+            {PHASE_OPTIONS.map((opt) => {
+              const info = eligibilityByPhase[opt.value];
+              const suffix =
+                !info.eligible && info.opensOnDate
+                  ? ` — Mở từ ${formatIsoDateVi(info.opensOnDate)}`
+                  : !info.eligible && opt.value === 'T0'
+                  ? ' — Đã chốt ngày bắt đầu'
+                  : !info.eligible
+                  ? ' — Chưa chốt ngày bắt đầu'
+                  : '';
+              return (
+                <option key={opt.value} value={opt.value} disabled={!info.eligible}>
+                  {opt.label}
+                  {suffix}
+                </option>
+              );
+            })}
           </select>
-          <p className="text-xs text-muted">
+          <p className="text-xs text-muted leading-relaxed">
             {selectedPhase === 'T0'
-              ? 'Mốc T0 chỉ ghi nhận mức đầu vào (baseline) và chốt ngày bắt đầu học; không tính đạt bài.'
+              ? 'Mốc T0 chỉ ghi nhận mức đầu vào (baseline) trước khi học và chốt ngày bắt đầu học; không tính đạt bài.'
+              : selectedPhase === 'extra'
+              ? 'Chế độ Luyện thêm (extra) cho phép ôn tập bất cứ lúc nào (kể cả ôn sớm trước hạn mốc) và không tính hoàn thành mốc D0/D1/D7/D30.'
               : !firstStudyLocalDate && selectedPhase === 'D0'
-              ? 'Chốt lượt D0 đầu tiên sẽ bỏ qua T0 và chốt ngày bắt đầu học là hôm nay.'
-              : 'Mỗi mốc D0/D1/D7/D30 yêu cầu lượt làm riêng biệt; hệ thống không dùng lại một lượt cho nhiều mốc.'}
+              ? 'Chốt lượt D0 đầu tiên sẽ bỏ qua T0 và chốt ngày bắt đầu học là ngày hoàn tất thực tế.'
+              : 'Mỗi mốc D1/D7/D30 chỉ mở từ đúng ngày lịch dự kiến trở đi (không hoàn thành trước hạn). Muốn ôn sớm hãy chọn Luyện thêm (extra).'}
           </p>
         </div>
 
@@ -721,7 +810,7 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
 
           <button
             type="button"
-            disabled={blockedByOtherDraft}
+            disabled={blockedByOtherDraft || !selectedEligibility.eligible}
             onClick={startNewAttempt}
             className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-brand px-5 text-sm sm:text-base font-semibold text-white hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
           >
@@ -760,14 +849,15 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
                     {attempt.maxScore} điểm (tự đối chiếu)
                   </div>
                   <div className="text-xs text-muted">
-                    {new Date(attempt.finalizedAt).toLocaleString('vi-VN')}
+                    {formatIsoDateVi(attempt.finalizedLocalDate)} ·{' '}
+                    {new Date(attempt.finalizedAt).toLocaleTimeString('vi-VN')}
                     {attempt.assisted && ' · Có trợ giúp (assisted)'}
                     {attempt.hasCriticalError && ' · Có lỗi trọng yếu'}
                   </div>
                 </div>
                 <span
                   className={`text-xs font-semibold ${
-                    attempt.phase === 'T0'
+                    attempt.phase === 'T0' || attempt.phase === 'extra'
                       ? 'text-muted'
                       : attempt.passedIndependent
                       ? 'text-ok'
@@ -776,6 +866,8 @@ export const LessonQuizTab: React.FC<LessonQuizTabProps> = ({
                 >
                   {attempt.phase === 'T0'
                     ? 'Đầu vào (không tính đạt)'
+                    : attempt.phase === 'extra'
+                    ? 'Luyện thêm (không tính mốc)'
                     : attempt.passedIndependent
                     ? 'Đạt độc lập'
                     : 'Chưa đạt độc lập'}

@@ -610,9 +610,20 @@ function main() {
   assert.equal(dedupAnalysis.conflicts.length, 0);
 
   // Conflict detection when same attemptId has differing content or flashcard differs
+  const recordBMilestones = scheduleMilestonesFromStartDate(
+    lesson,
+    createInitialMilestones(lesson),
+    '2026-12-02'
+  ).map((m) => {
+    if (m.phase === 'T0') return { ...m, attemptIds: ['q-t0'], actualDate: '2026-12-01' };
+    if (m.phase === 'D0') return { ...m, attemptIds: ['q-d0'], actualDate: null };
+    if (m.phase === 'D1') return { ...m, attemptIds: ['q-d1-late'], actualDate: '2026-12-03' };
+    return m;
+  });
   const recordB: GuidedStudyRecord = {
     ...recordA,
     firstStudyLocalDate: '2026-12-02',
+    milestones: recordBMilestones,
     flashcardRatings: { fc01: 'needs_review' },
     quizAttempts: [
       t0Attempt,
@@ -633,7 +644,11 @@ function main() {
     { 'QLT-002': recordA },
     false
   );
-  assert.equal(conflictAnalysis.valid, true);
+  assert.equal(
+    conflictAnalysis.valid,
+    true,
+    `conflictAnalysis errors: ${conflictAnalysis.errors.join('; ')}`
+  );
   assert(conflictAnalysis.conflicts.length >= 3, 'Must surface attemptId, start date & flashcard conflicts');
 
   const mergedKeepExisting = applyProgressImport(conflictAnalysis, 'keep_existing', { 'QLT-002': recordA });

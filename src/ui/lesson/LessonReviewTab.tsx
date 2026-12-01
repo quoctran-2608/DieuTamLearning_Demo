@@ -7,6 +7,7 @@ import {
   Clock,
   History,
   Info,
+  Lock,
   Play,
   SkipForward,
   Target,
@@ -29,6 +30,8 @@ interface LessonReviewTabProps {
   lesson: LessonPackage;
   studyRecord: GuidedStudyRecord;
   activeDraftLock: ActiveDraftLock | null;
+  todayLocalDate?: string;
+  migrationNotes?: string[];
   onStartQuizForPhase: (phase: ReviewPhase) => void;
   onSkipT0AndStartToday: () => void;
   onOpenPracticeTab: () => void;
@@ -49,15 +52,15 @@ const PHASE_DESCRIPTIONS: Record<
   },
   D1: {
     title: 'D1 · Ôn tập sau 1 ngày (+1 ngày lịch)',
-    subtitle: 'Kiểm tra độc lập sau 1 ngày lịch để xác nhận ghi nhớ ngắn hạn (mốc ngưỡng pilot).',
+    subtitle: 'Chỉ mở từ ngày lịch dự kiến (+1 ngày) để xác nhận ghi nhớ ngắn hạn (mốc ngưỡng pilot).',
   },
   D7: {
     title: 'D7 · Duy trì sau 7 ngày (+7 ngày lịch)',
-    subtitle: 'Đo khả năng nhớ lại sau 1 tuần. Tách biệt với ngưỡng pilot D0/D1.',
+    subtitle: 'Chỉ mở từ +7 ngày lịch để đo khả năng nhớ lại sau 1 tuần. Tách biệt với ngưỡng pilot D0/D1.',
   },
   D30: {
     title: 'D30 · Duy trì dài hạn (+30 ngày lịch)',
-    subtitle: 'Đo duy trì kiến thức sau 30 ngày lịch. Không suy diễn từ kết quả D1.',
+    subtitle: 'Chỉ mở từ +30 ngày lịch để đo duy trì kiến thức dài hạn. Không suy diễn từ kết quả D1.',
   },
 };
 
@@ -65,12 +68,14 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
   lesson,
   studyRecord,
   activeDraftLock,
+  todayLocalDate,
+  migrationNotes = [],
   onStartQuizForPhase,
   onSkipT0AndStartToday,
   onOpenPracticeTab,
   onReturnToLockedDraft,
 }) => {
-  const today = getTodayLocalDate();
+  const today = todayLocalDate ?? getTodayLocalDate();
   const summary = React.useMemo(
     () =>
       evaluateLessonReviewSummary(
@@ -111,6 +116,24 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Transparent migration notes if pre-Patch-5C early attempts were converted to 'extra' */}
+      {migrationNotes.length > 0 && (
+        <div
+          role="status"
+          className="rounded-xl border border-warn-border bg-warn-soft p-4 text-xs sm:text-sm text-warn space-y-1.5"
+        >
+          <div className="flex items-center gap-2 font-bold">
+            <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Đã chuẩn hóa minh bạch dữ liệu mốc ôn tập cũ</span>
+          </div>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {migrationNotes.map((note, idx) => (
+              <li key={idx}>{note}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* Header status summary */}
       <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -218,8 +241,9 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
             </span>
           </div>
           <p className="text-xs text-muted leading-relaxed">
-            Đọc bài giảng, xem video, lật flashcard hoặc làm T0 <strong>không</strong> tự động tính
-            đạt. Cần đồng thời đủ 3 điều kiện độc lập (không assisted, không lỗi trọng yếu):
+            Đọc bài giảng, xem video, lật flashcard, luyện thêm (extra) hoặc làm T0{' '}
+            <strong>không</strong> tự động tính đạt. Cần đồng thời đủ 3 điều kiện độc lập (không
+            assisted, không lỗi trọng yếu):
           </p>
           <ul className="space-y-2 text-sm">
             <li className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle px-3.5 py-2.5">
@@ -273,7 +297,7 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
           </div>
           <p className="text-xs text-muted leading-relaxed">
             Trạng thái duy trì dài hạn được theo dõi tách biệt hoàn toàn với ngưỡng pilot D0/D1 và{' '}
-            <strong>không bao giờ suy diễn</strong> từ kết quả D1.
+            <strong>không bao giờ suy diễn</strong> từ kết quả D1. Mốc tương lai chỉ mở đúng hạn.
           </p>
           <ul className="space-y-2 text-sm">
             <li className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle px-3.5 py-2.5">
@@ -292,8 +316,8 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
           <div className="flex items-start gap-2 rounded-xl border border-line bg-surface-subtle p-3 text-xs text-muted">
             <Info className="h-4 w-4 shrink-0 mt-0.5 text-brand" aria-hidden="true" />
             <span>
-              Mỗi mốc yêu cầu một lượt tự kiểm riêng biệt; hệ thống không dùng chung một lượt bài
-              cho hai mốc khác nhau và không dời ngày lịch khi bạn mở lại ứng dụng.
+              Mốc D1/D7/D30 không thể hoàn thành trước ngày lịch dự kiến. Nếu muốn ôn sớm, hãy dùng
+              chế độ <strong>Luyện thêm (extra — không tính mốc)</strong>.
             </span>
           </div>
         </section>
@@ -301,14 +325,23 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
 
       {/* Detailed Milestone Timeline */}
       <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4">
-        <h3 className="text-lg font-bold text-ink">Lộ trình các mốc kiểm tra &amp; ôn tập</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-bold text-ink">Lộ trình các mốc kiểm tra &amp; ôn tập</h3>
+          <button
+            type="button"
+            disabled={Boolean(activeDraftLock)}
+            onClick={() => onStartQuizForPhase('extra')}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-line bg-surface-subtle px-3.5 text-xs sm:text-sm font-semibold text-ink hover:border-brand/40 hover:text-brand disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+          >
+            <ClipboardCheck className="h-4 w-4 text-brand" aria-hidden="true" />
+            <span>Ôn sớm / Luyện thêm (extra — không tính mốc)</span>
+          </button>
+        </div>
+
         <div className="space-y-3">
           {summary.milestones.map((m) => {
             const copy = PHASE_DESCRIPTIONS[m.phase];
-            const isActionable =
-              m.phase === 'T0'
-                ? !m.skipped && m.attemptIds.length === 0 && !summary.firstStudyLocalDate
-                : Boolean(summary.firstStudyLocalDate);
+            const isFutureLocked = !m.eligibleNow && Boolean(m.opensOnDate);
 
             const statusColor =
               m.status === 'completed_on_time' || m.status === 'completed_late'
@@ -338,10 +371,22 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
                         <strong className="text-ink">{formatIsoDateVi(m.scheduledDate)}</strong>
                       </span>
                     )}
-                    {m.actualDate && (
+                    {isFutureLocked && m.opensOnDate && (
+                      <span className="inline-flex items-center gap-1 font-semibold text-brand">
+                        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Mở từ {formatIsoDateVi(m.opensOnDate)}</span>
+                      </span>
+                    )}
+                    {m.achievedDate && (
                       <span>
-                        Thực làm:{' '}
-                        <strong className="text-ink">{formatIsoDateVi(m.actualDate)}</strong>
+                        {m.phase === 'T0' ? 'Hoàn thành T0:' : 'Ngày đạt:'}{' '}
+                        <strong className="text-ok">{formatIsoDateVi(m.achievedDate)}</strong>
+                      </span>
+                    )}
+                    {m.latestAttemptDate && m.latestAttemptDate !== m.achievedDate && (
+                      <span>
+                        Làm gần nhất:{' '}
+                        <strong className="text-ink">{formatIsoDateVi(m.latestAttemptDate)}</strong>
                       </span>
                     )}
                     <span>Số lượt gắn mốc: {m.attemptIds.length}</span>
@@ -361,17 +406,38 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
                       <span>Đạt độc lập</span>
                     </span>
                   )}
-                  {isActionable && (
+                  {m.phase === 'T0' ? (
+                    m.eligibleNow && (
+                      <button
+                        type="button"
+                        disabled={Boolean(activeDraftLock)}
+                        onClick={() => onStartQuizForPhase('T0')}
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-brand/35 bg-surface px-3.5 text-xs sm:text-sm font-semibold text-brand hover:bg-brand hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                        <span>Làm T0</span>
+                      </button>
+                    )
+                  ) : (
                     <button
                       type="button"
-                      disabled={Boolean(activeDraftLock)}
-                      onClick={() => onStartQuizForPhase(m.phase)}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-brand/35 bg-surface px-3.5 text-xs sm:text-sm font-semibold text-brand hover:bg-brand hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+                      disabled={!m.eligibleNow || Boolean(activeDraftLock)}
+                      onClick={() => {
+                        if (!m.eligibleNow) return;
+                        onStartQuizForPhase(m.phase);
+                      }}
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-brand/35 bg-surface px-3.5 text-xs sm:text-sm font-semibold text-brand hover:bg-brand hover:text-white disabled:border-line disabled:bg-surface disabled:text-muted disabled:opacity-60 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
                     >
-                      <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                      {isFutureLocked ? (
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                      )}
                       <span>
-                        {m.phase === 'T0'
-                          ? 'Làm T0'
+                        {isFutureLocked && m.opensOnDate
+                          ? `Mở từ ${formatIsoDateVi(m.opensOnDate)}`
+                          : !m.eligibleNow
+                          ? 'Chưa chốt ngày bắt đầu'
                           : m.attemptIds.length > 0
                           ? `Làm lại ${m.phase}`
                           : `Làm bài ${m.phase}`}
@@ -391,7 +457,7 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-brand" aria-hidden="true" />
           <span>
             Trình duyệt vẫn đang bảo toàn {olderVersionKeys.length} bản ghi lịch sử của phiên bản nội
-            dung cũ hơn cho bài {lesson.id} (tách riêng theo <code className="font-mono">contentVersion</code>, không ghi đè).
+            dung cũ hơn cho bài {lesson.id} (tách riêng theo <code className="font-mono">contentVersion</code>, không ghi đè và không cộng vào điểm phiên bản hiện tại).
           </span>
         </div>
       )}
@@ -424,7 +490,7 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
                 </div>
                 <span
                   className={`text-xs font-semibold ${
-                    attempt.phase === 'T0'
+                    attempt.phase === 'T0' || attempt.phase === 'extra'
                       ? 'text-muted'
                       : attempt.passedIndependent
                       ? 'text-ok'
@@ -433,6 +499,8 @@ export const LessonReviewTab: React.FC<LessonReviewTabProps> = ({
                 >
                   {attempt.phase === 'T0'
                     ? 'Đầu vào (không tính đạt)'
+                    : attempt.phase === 'extra'
+                    ? 'Luyện thêm (không tính mốc)'
                     : attempt.passedIndependent
                     ? 'Đạt độc lập'
                     : 'Chưa đạt độc lập'}

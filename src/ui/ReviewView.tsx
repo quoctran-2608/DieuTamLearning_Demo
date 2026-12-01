@@ -24,6 +24,7 @@ interface ReviewViewProps {
   recordsByLessonId: Record<string, GuidedStudyRecord>;
   firstAvailableEntry: CatalogLessonEntry | null;
   activeDraftLock: ActiveDraftLock | null;
+  todayLocalDate?: string;
   onOpenLessonTab: (lessonId: string, tab: 'bai-giang' | 'on-tap' | 'trac-nghiem' | 'thuc-hanh') => void;
   onLaunchMilestoneQuiz: (lessonId: string, phase: ReviewPhase) => void;
   onNavigateCatalog: () => void;
@@ -35,11 +36,12 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   recordsByLessonId,
   firstAvailableEntry,
   activeDraftLock,
+  todayLocalDate,
   onOpenLessonTab,
   onLaunchMilestoneQuiz,
   onNavigateCatalog,
 }) => {
-  const today = getTodayLocalDate();
+  const today = todayLocalDate ?? getTodayLocalDate();
 
   const lessonSummaries = React.useMemo(() => {
     return Object.values(lessons).map((lesson) => {
@@ -63,20 +65,26 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
       scheduledDate: string | null;
       statusLabel: string;
       isOverdue: boolean;
+      eligibleNow: boolean;
     }> = [];
 
     for (const { lesson, summary } of lessonSummaries) {
       for (const m of summary.milestones) {
         if (
           m.phase !== 'T0' &&
-          (m.status === 'due' || m.status === 'overdue' || m.status === 'attempted_not_passed')
+          m.eligibleNow &&
+          (m.status === 'due' ||
+            m.status === 'overdue' ||
+            m.status === 'attempted_not_passed' ||
+            m.status === 'missed')
         ) {
           items.push({
             lesson,
             phase: m.phase,
             scheduledDate: m.scheduledDate,
             statusLabel: getMilestoneStatusLabel(m.status),
-            isOverdue: m.status === 'overdue',
+            isOverdue: m.status === 'overdue' || m.status === 'missed',
+            eligibleNow: m.eligibleNow,
           });
         }
       }

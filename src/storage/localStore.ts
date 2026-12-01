@@ -32,6 +32,8 @@ export interface StorageLoadResult {
   record: GuidedStudyRecord;
   storageAvailable: boolean;
   migratedFromBuild02: boolean;
+  migratedLegacyEarlyAttempts: boolean;
+  migrationNotes: string[];
   rawCorruptPayload: string | null;
   validationErrors: string[];
   errorMessage: string | null;
@@ -83,7 +85,6 @@ function getSafeStorage(): Storage | null {
       return null;
     }
     const storage = globalThis.localStorage;
-    // Probe access (can throw SecurityError in blocked iframes / private mode)
     void storage.length;
     return storage;
   } catch {
@@ -93,8 +94,9 @@ function getSafeStorage(): Storage | null {
 
 /**
  * Loads & deeply validates a lesson's GuidedStudyRecord.
- * Separates `corrupt_data` vs `storage_unavailable` and NEVER silently overwrites
- * corrupt raw JSON so the user can export/inspect it before resetting.
+ * - Separates `corrupt_data` vs `storage_unavailable`.
+ * - NEVER silently overwrites corrupt raw JSON so user can export/recover it.
+ * - Supports safe Build 02 migration AND transparent Patch-5C migration of legacy early attempts to 'extra'.
  */
 export function loadGuidedStudyRecord(
   lesson: LessonPackage,
@@ -110,6 +112,8 @@ export function loadGuidedStudyRecord(
       record: fallback,
       storageAvailable: false,
       migratedFromBuild02: false,
+      migratedLegacyEarlyAttempts: false,
+      migrationNotes: [],
       rawCorruptPayload: null,
       validationErrors: [],
       errorMessage:
@@ -126,6 +130,8 @@ export function loadGuidedStudyRecord(
       record: fallback,
       storageAvailable: false,
       migratedFromBuild02: false,
+      migratedLegacyEarlyAttempts: false,
+      migrationNotes: [],
       rawCorruptPayload: null,
       validationErrors: [],
       errorMessage:
@@ -139,6 +145,8 @@ export function loadGuidedStudyRecord(
       record: fallback,
       storageAvailable: true,
       migratedFromBuild02: false,
+      migratedLegacyEarlyAttempts: false,
+      migrationNotes: [],
       rawCorruptPayload: null,
       validationErrors: [],
       errorMessage: null,
@@ -154,6 +162,8 @@ export function loadGuidedStudyRecord(
       record: fallback,
       storageAvailable: true,
       migratedFromBuild02: false,
+      migratedLegacyEarlyAttempts: false,
+      migrationNotes: [],
       rawCorruptPayload: raw,
       validationErrors: ['Chuỗi JSON trong localStorage bị hỏng cú pháp.'],
       errorMessage:
@@ -161,22 +171,26 @@ export function loadGuidedStudyRecord(
     };
   }
 
-  const validation = validateGuidedStudyRecord(parsed, lesson, profile);
+  const validation = validateGuidedStudyRecord(parsed, lesson, profile, {
+    allowLegacyEarlyMigration: true,
+  });
   if (!validation.valid || !validation.record) {
     return {
       status: 'corrupt_data',
       record: fallback,
       storageAvailable: true,
       migratedFromBuild02: false,
+      migratedLegacyEarlyAttempts: false,
+      migrationNotes: [],
       rawCorruptPayload: raw,
       validationErrors: validation.errors,
       errorMessage:
-        'Dữ liệu tiến độ lưu trong trình duyệt không vượt qua kiểm tra toàn vẹn (hoặc điểm không khớp bài làm gốc). Ứng dụng giữ nguyên dữ liệu gốc và chưa ghi đè.',
+        'Dữ liệu tiến độ lưu trong trình duyệt không vượt qua kiểm tra toàn vẹn (hoặc có ngày/mốc/điểm không nhất quán). Ứng dụng giữ nguyên dữ liệu gốc chưa ghi đè để bạn xuất kiểm tra hoặc phục hồi.',
     };
   }
 
-  // Safe migration from Build 02 -> persist upgraded v3 structure cleanly
-  if (validation.migratedFromBuild02) {
+  // Persist migrated clean record only after it passed full validation
+  if (validation.migratedFromBuild02 || validation.migratedLegacyEarlyAttempts) {
     try {
       storage.setItem(key, JSON.stringify(validation.record));
     } catch {
@@ -189,6 +203,8 @@ export function loadGuidedStudyRecord(
     record: validation.record,
     storageAvailable: true,
     migratedFromBuild02: validation.migratedFromBuild02,
+    migratedLegacyEarlyAttempts: validation.migratedLegacyEarlyAttempts,
+    migrationNotes: validation.migrationNotes,
     rawCorruptPayload: null,
     validationErrors: [],
     errorMessage: null,
@@ -213,7 +229,6 @@ export function saveGuidedStudyRecord(
 
   try {
     if (options?.allowOverwriteCorrupt === false) {
-      // Caller explicitly requested not to touch quarantined corrupt data
       return {
         saved: false,
         errorMessage:
@@ -237,17 +252,22 @@ export function loadAllLessonRecords(
 ): {
   recordsByLessonId: Record<string, GuidedStudyRecord>;
   corruptByLessonId: Record<string, CorruptRecordEntry>;
+  migrationNotesByLessonId: Record<string, string[]>;
   storageAvailable: boolean;
   storageErrorMessage: string | null;
 } {
   const recordsByLessonId: Record<string, GuidedStudyRecord> = {};
   const corruptByLessonId: Record<string, CorruptRecordEntry> = {};
+  const migrationNotesByLessonId: Record<string, string[]> = {};
   let storageAvailable = true;
   let storageErrorMessage: string | null = null;
 
   for (const [lessonId, lesson] of Object.entries(lessons)) {
     const res = loadGuidedStudyRecord(lesson, profile);
     recordsByLessonId[lessonId] = res.record;
+    if (res.migrationNotes.length > 0) {
+      migrationNotesByLessonId[lessonId] = res.migrationNotes;
+    }
     if (res.status === 'storage_unavailable') {
       storageAvailable = false;
       storageErrorMessage = res.errorMessage;
@@ -264,16 +284,12 @@ export function loadAllLessonRecords(
   return {
     recordsByLessonId,
     corruptByLessonId,
+    migrationNotesByLessonId,
     storageAvailable,
     storageErrorMessage,
   };
 }
 
-/**
- * Finds the single active unsubmitted draft across the entire profile.
- * Enforces the Build 03 invariant: a learner cannot bypass one active attempt
- * by opening another quiz or practice draft in the same or another lesson.
- */
 export function findActiveUnsubmittedDraftAcrossProfile(
   recordsByLessonId: Record<string, GuidedStudyRecord>
 ): ActiveDraftLock | null {
@@ -298,10 +314,6 @@ export function findActiveUnsubmittedDraftAcrossProfile(
   return null;
 }
 
-/**
- * Permanently marks the active unsubmitted draft as assisted=true.
- * Never reverts assisted back to false.
- */
 export function markDraftAssistedInRecord(
   record: GuidedStudyRecord,
   kind: 'quiz' | 'practice'
@@ -332,6 +344,10 @@ export function markDraftAssistedInRecord(
   return record;
 }
 
+/**
+ * Resets ONLY the active contentVersion record for the given lesson.
+ * Preserves all older/other contentVersion keys AND never touches content packages.
+ */
 export function resetLessonProgressInStorage(
   lesson: LessonPackage,
   profile: string = DEFAULT_PROFILE
@@ -353,10 +369,6 @@ export function resetLessonProgressInStorage(
   };
 }
 
-/**
- * Lists preserved storage keys for OTHER contentVersions of the same courseId + lessonId
- * so updating a lesson's contentVersion never erases older version records.
- */
 export function listOtherContentVersionKeys(
   courseId: string,
   lessonId: string,
@@ -379,4 +391,22 @@ export function listOtherContentVersionKeys(
     return [];
   }
   return results.sort();
+}
+
+export function listAllOtherContentVersionKeysForLessons(
+  lessons: Record<string, LessonPackage>,
+  profile: string = DEFAULT_PROFILE
+): string[] {
+  const all = new Set<string>();
+  for (const lesson of Object.values(lessons)) {
+    for (const key of listOtherContentVersionKeys(
+      lesson.courseId,
+      lesson.id,
+      lesson.contentVersion,
+      profile
+    )) {
+      all.add(key);
+    }
+  }
+  return Array.from(all).sort();
 }

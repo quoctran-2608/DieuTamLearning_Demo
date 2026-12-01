@@ -14,7 +14,12 @@ import {
   type QuizSelfCheckState,
 } from '../domain/quiz';
 import {
+  addLocalCalendarDays,
+  compareLocalDates,
+  computeMilestoneAchievedDate,
   createInitialMilestones,
+  getExpectedDayOffset,
+  getScheduledPhasesFromLesson,
   getTodayLocalDate,
   isValidLocalDateString,
   type MilestoneRecord,
@@ -54,10 +59,22 @@ const VALID_MILESTONE_PHASES: ReadonlySet<'T0' | ScheduledReviewPhase> = new Set
 
 const SAFE_ID_RE = /^[A-Za-z0-9._:-]{1,120}$/;
 
+export interface RecordValidationOptions {
+  /**
+   * When true (boot loading of legacy Build 03 localStorage records), transparently migrates
+   * pre-Patch-5C early milestone attempts to 'extra' (preserving history, removing from milestone)
+   * and normalizes stale retake-overwritten actualDate. Never promotes any attempt to pass.
+   * Defaults to false (strict mode for imports & integrity checks).
+   */
+  allowLegacyEarlyMigration?: boolean;
+}
+
 export interface RecordValidationResult {
   valid: boolean;
   record: GuidedStudyRecord | null;
   migratedFromBuild02: boolean;
+  migratedLegacyEarlyAttempts: boolean;
+  migrationNotes: string[];
   errors: string[];
 }
 
@@ -195,8 +212,9 @@ function validateQuizSelfChecks(
 function validateQuizDraft(
   raw: unknown,
   lesson: LessonPackage,
+  firstStudyLocalDate: string | null,
   errors: string[],
-  onMigrated: () => void
+  onMigratedBuild02: () => void
 ): QuizDraft | null {
   if (raw === null || raw === undefined) return null;
   if (!isPlainObject(raw)) {
@@ -210,11 +228,18 @@ function validateQuizDraft(
 
   let phase: ReviewPhase = 'extra';
   if (raw.phase === undefined) {
-    onMigrated();
+    onMigratedBuild02();
   } else if (typeof raw.phase === 'string' && VALID_REVIEW_PHASES.has(raw.phase as ReviewPhase)) {
     phase = raw.phase as ReviewPhase;
   } else {
     errors.push(`activeQuizDraft.phase không hợp lệ: ${String(raw.phase)}`);
+  }
+
+  if (
+    (phase === 'D1' || phase === 'D7' || phase === 'D30') &&
+    firstStudyLocalDate === null
+  ) {
+    errors.push(`activeQuizDraft.phase (${phase}) không thể tồn tại khi chưa chốt firstStudyLocalDate.`);
   }
 
   if (!isValidIsoTimestamp(raw.startedAt)) {
@@ -228,6 +253,13 @@ function validateQuizDraft(
   }
   if (raw.submittedAt !== null && !isValidIsoTimestamp(raw.submittedAt)) {
     errors.push('activeQuizDraft.submittedAt phải là ISO timestamp hoặc null.');
+  }
+  if (
+    isValidIsoTimestamp(raw.startedAt) &&
+    isValidIsoTimestamp(raw.submittedAt) &&
+    Date.parse(raw.submittedAt) < Date.parse(raw.startedAt)
+  ) {
+    errors.push('activeQuizDraft.submittedAt không được sớm hơn startedAt.');
   }
 
   if (!isPlainObject(raw.optionOrderByQuestion)) {
@@ -284,7 +316,7 @@ function validateCompletedQuizAttempt(
   index: number,
   lesson: LessonPackage,
   errors: string[],
-  onMigrated: () => void
+  onMigratedBuild02: () => void
 ): CompletedQuizAttempt | null {
   const prefix = `quizAttempts[${index}]`;
   if (!isPlainObject(raw)) {
@@ -296,22 +328,33 @@ function validateCompletedQuizAttempt(
 
   let phase: ReviewPhase = 'extra';
   if (raw.phase === undefined) {
-    onMigrated();
+    onMigratedBuild02();
   } else if (typeof raw.phase === 'string' && VALID_REVIEW_PHASES.has(raw.phase as ReviewPhase)) {
     phase = raw.phase as ReviewPhase;
   } else {
     errors.push(`${prefix}.phase không hợp lệ: ${String(raw.phase)}`);
   }
 
-  if (!isValidIsoTimestamp(raw.startedAt)) errors.push(`${prefix}.startedAt không hợp lệ.`);
-  if (!isValidIsoTimestamp(raw.submittedAt)) errors.push(`${prefix}.submittedAt không hợp lệ.`);
-  if (!isValidIsoTimestamp(raw.finalizedAt)) errors.push(`${prefix}.finalizedAt không hợp lệ.`);
+  const startOk = isValidIsoTimestamp(raw.startedAt);
+  const submitOk = isValidIsoTimestamp(raw.submittedAt);
+  const finalOk = isValidIsoTimestamp(raw.finalizedAt);
+
+  if (!startOk) errors.push(`${prefix}.startedAt không hợp lệ.`);
+  if (!submitOk) errors.push(`${prefix}.submittedAt không hợp lệ.`);
+  if (!finalOk) errors.push(`${prefix}.finalizedAt không hợp lệ.`);
+
+  if (startOk && submitOk && Date.parse(raw.submittedAt as string) < Date.parse(raw.startedAt as string)) {
+    errors.push(`${prefix}.submittedAt không được sớm hơn startedAt.`);
+  }
+  if (submitOk && finalOk && Date.parse(raw.finalizedAt as string) < Date.parse(raw.submittedAt as string)) {
+    errors.push(`${prefix}.finalizedAt không được sớm hơn submittedAt.`);
+  }
 
   let finalizedLocalDate = '';
   if (raw.finalizedLocalDate === undefined) {
-    if (isValidIsoTimestamp(raw.finalizedAt)) {
-      finalizedLocalDate = isoToLocalDate(raw.finalizedAt);
-      onMigrated();
+    if (finalOk) {
+      finalizedLocalDate = isoToLocalDate(raw.finalizedAt as string);
+      onMigratedBuild02();
     }
   } else if (isValidLocalDateString(raw.finalizedLocalDate)) {
     finalizedLocalDate = raw.finalizedLocalDate;
@@ -329,7 +372,9 @@ function validateCompletedQuizAttempt(
     errors.push(`${prefix}.score vượt phạm vi hoặc không phải số nguyên hợp lệ.`);
   }
   if (raw.maxScore !== lesson.review.maxScore) {
-    errors.push(`${prefix}.maxScore (${String(raw.maxScore)}) không khớp cấu hình bài học (${lesson.review.maxScore}).`);
+    errors.push(
+      `${prefix}.maxScore (${String(raw.maxScore)}) không khớp cấu hình bài học (${lesson.review.maxScore}).`
+    );
   }
   if (typeof raw.hasCriticalError !== 'boolean') {
     errors.push(`${prefix}.hasCriticalError phải là boolean.`);
@@ -375,12 +420,6 @@ function validateCompletedQuizAttempt(
     );
   }
 
-  // T0 is baseline only, never independent achievement
-  if (phase === 'T0' && raw.passedIndependent) {
-    // Allow recomputed passedIndependent to reflect independent quiz math while review.ts treats T0 as baseline only,
-    // no extra error here because recomputed is already verified against raw answers.
-  }
-
   if (errors.length > 0) return null;
 
   return {
@@ -423,6 +462,13 @@ function validatePracticeDraft(
   if (typeof raw.assisted !== 'boolean') errors.push('activePracticeDraft.assisted phải là boolean.');
   if (raw.submittedAt !== null && !isValidIsoTimestamp(raw.submittedAt)) {
     errors.push('activePracticeDraft.submittedAt không hợp lệ.');
+  }
+  if (
+    isValidIsoTimestamp(raw.startedAt) &&
+    isValidIsoTimestamp(raw.submittedAt) &&
+    Date.parse(raw.submittedAt) < Date.parse(raw.startedAt)
+  ) {
+    errors.push('activePracticeDraft.submittedAt không được sớm hơn startedAt.');
   }
 
   if (!Array.isArray(raw.selectedRowIds) || !raw.selectedRowIds.every((id) => typeof id === 'string')) {
@@ -484,7 +530,7 @@ function validateCompletedPracticeAttempt(
   index: number,
   lesson: LessonPackage,
   errors: string[],
-  onMigrated: () => void
+  onMigratedBuild02: () => void
 ): CompletedPracticeAttempt | null {
   const prefix = `practiceAttempts[${index}]`;
   if (!isPlainObject(raw)) {
@@ -500,15 +546,27 @@ function validateCompletedPracticeAttempt(
   const validRowIds = new Set(practiceCase.rows.map((r) => r.id));
 
   if (!isNonEmptySafeId(raw.attemptId)) errors.push(`${prefix}.attemptId không hợp lệ.`);
-  if (!isValidIsoTimestamp(raw.startedAt)) errors.push(`${prefix}.startedAt không hợp lệ.`);
-  if (!isValidIsoTimestamp(raw.submittedAt)) errors.push(`${prefix}.submittedAt không hợp lệ.`);
-  if (!isValidIsoTimestamp(raw.finalizedAt)) errors.push(`${prefix}.finalizedAt không hợp lệ.`);
+
+  const startOk = isValidIsoTimestamp(raw.startedAt);
+  const submitOk = isValidIsoTimestamp(raw.submittedAt);
+  const finalOk = isValidIsoTimestamp(raw.finalizedAt);
+
+  if (!startOk) errors.push(`${prefix}.startedAt không hợp lệ.`);
+  if (!submitOk) errors.push(`${prefix}.submittedAt không hợp lệ.`);
+  if (!finalOk) errors.push(`${prefix}.finalizedAt không hợp lệ.`);
+
+  if (startOk && submitOk && Date.parse(raw.submittedAt as string) < Date.parse(raw.startedAt as string)) {
+    errors.push(`${prefix}.submittedAt không được sớm hơn startedAt.`);
+  }
+  if (submitOk && finalOk && Date.parse(raw.finalizedAt as string) < Date.parse(raw.submittedAt as string)) {
+    errors.push(`${prefix}.finalizedAt không được sớm hơn submittedAt.`);
+  }
 
   let finalizedLocalDate = '';
   if (raw.finalizedLocalDate === undefined) {
-    if (isValidIsoTimestamp(raw.finalizedAt)) {
-      finalizedLocalDate = isoToLocalDate(raw.finalizedAt);
-      onMigrated();
+    if (finalOk) {
+      finalizedLocalDate = isoToLocalDate(raw.finalizedAt as string);
+      onMigratedBuild02();
     }
   } else if (isValidLocalDateString(raw.finalizedLocalDate)) {
     finalizedLocalDate = raw.finalizedLocalDate;
@@ -582,7 +640,6 @@ function validateCompletedPracticeAttempt(
 
   if (errors.length > 0) return null;
 
-  // NEVER trust stored/imported rubricScore, hasCriticalError, or passedIndependent — recompute from raw inputs
   const virtualDraft: PracticeDraft = {
     attemptId: raw.attemptId as string,
     caseId: raw.caseId as string,
@@ -638,20 +695,69 @@ function validateCompletedPracticeAttempt(
   };
 }
 
-function validateMilestones(
+function validateMilestonesAndPhaseIntegrity(
   rawMilestones: unknown,
   lesson: LessonPackage,
-  quizAttemptIds: Set<string>,
+  firstStudyLocalDate: string | null,
+  quizAttempts: CompletedQuizAttempt[],
+  options: RecordValidationOptions,
   errors: string[],
-  onMigrated: () => void
-): MilestoneRecord[] {
+  migrationNotes: string[],
+  onMigratedBuild02: () => void,
+  onMigratedLegacyEarly: () => void
+): { milestones: MilestoneRecord[]; quizAttempts: CompletedQuizAttempt[] } {
+  const allowLegacyEarlyMigration = Boolean(options.allowLegacyEarlyMigration);
+  const mutableAttempts = quizAttempts.map((a) => ({ ...a }));
+  const attemptById = new Map(mutableAttempts.map((a) => [a.attemptId, a]));
+
+  const expectedScheduledMap = new Map<ScheduledReviewPhase, { dayOffset: number; scheduledDate: string | null }>();
+  for (const { phase, dayOffset } of getScheduledPhasesFromLesson(lesson)) {
+    expectedScheduledMap.set(phase, {
+      dayOffset,
+      scheduledDate: firstStudyLocalDate ? addLocalCalendarDays(firstStudyLocalDate, dayOffset) : null,
+    });
+  }
+
+  // First check standalone quizAttempts phase vs firstStudyLocalDate + scheduledDate
+  for (const attempt of mutableAttempts) {
+    if (attempt.phase === 'T0' || attempt.phase === 'extra') continue;
+    const expected = expectedScheduledMap.get(attempt.phase);
+    if (!expected) {
+      errors.push(`quizAttempt ${attempt.attemptId} có phase ${attempt.phase} không thuộc cấu hình bài học.`);
+      continue;
+    }
+    if (firstStudyLocalDate === null || expected.scheduledDate === null) {
+      errors.push(
+        `quizAttempt ${attempt.attemptId} thuộc mốc ${attempt.phase} nhưng chưa có firstStudyLocalDate.`
+      );
+      continue;
+    }
+    if (compareLocalDates(attempt.finalizedLocalDate, expected.scheduledDate) < 0) {
+      if (allowLegacyEarlyMigration) {
+        const origPhase = attempt.phase;
+        attempt.phase = 'extra';
+        onMigratedLegacyEarly();
+        migrationNotes.push(
+          `Đã giữ lịch sử lượt ${attempt.attemptId} (hoàn tất ngày ${attempt.finalizedLocalDate}, trước hạn mốc ${origPhase} ngày ${expected.scheduledDate}) nhưng chuyển sang chế độ 'extra' và loại khỏi mốc ${origPhase}.`
+        );
+      } else {
+        errors.push(
+          `quizAttempt ${attempt.attemptId} (mốc ${attempt.phase}) có ngày hoàn tất ${attempt.finalizedLocalDate} sớm hơn ngày mở mốc ${expected.scheduledDate}.`
+        );
+      }
+    }
+  }
+
   if (rawMilestones === undefined) {
-    onMigrated();
-    return createInitialMilestones(lesson);
+    onMigratedBuild02();
+    return {
+      milestones: createInitialMilestones(lesson),
+      quizAttempts: mutableAttempts,
+    };
   }
   if (!Array.isArray(rawMilestones)) {
     errors.push('milestones phải là mảng.');
-    return [];
+    return { milestones: [], quizAttempts: mutableAttempts };
   }
 
   const seenPhases = new Set<string>();
@@ -672,18 +778,39 @@ function validateMilestones(
       errors.push(`${prefix}.phase không hợp lệ: ${String(m.phase)}`);
       continue;
     }
-    if (seenPhases.has(m.phase)) {
-      errors.push(`${prefix}.phase bị trùng lặp: ${m.phase}`);
+    const phase = m.phase as 'T0' | ScheduledReviewPhase;
+    if (seenPhases.has(phase)) {
+      errors.push(`${prefix}.phase bị trùng lặp: ${phase}`);
       continue;
     }
-    seenPhases.add(m.phase);
+    seenPhases.add(phase);
 
-    if (m.dayOffset !== null && (typeof m.dayOffset !== 'number' || !Number.isSafeInteger(m.dayOffset) || m.dayOffset < 0)) {
-      errors.push(`${prefix}.dayOffset phải là số nguyên >= 0 hoặc null.`);
+    // Strictly validate dayOffset against lesson.review.intervalDays (no self-tampering)
+    const expectedOffset = getExpectedDayOffset(lesson, phase);
+    if (phase !== 'T0' && expectedOffset === null) {
+      errors.push(`${prefix}.phase (${phase}) không thuộc cấu hình review.intervalDays của bài học.`);
+      continue;
     }
+    if (m.dayOffset !== expectedOffset) {
+      errors.push(
+        `${prefix}.dayOffset (${String(m.dayOffset)}) không khớp cấu hình bài học (${String(expectedOffset)}).`
+      );
+    }
+
+    // Strictly validate scheduledDate === firstStudyLocalDate + offset (or null when unstarted / T0)
+    const expectedScheduledDate =
+      phase === 'T0' || firstStudyLocalDate === null || expectedOffset === null
+        ? null
+        : addLocalCalendarDays(firstStudyLocalDate, expectedOffset);
+
     if (m.scheduledDate !== null && !isValidLocalDateString(m.scheduledDate)) {
       errors.push(`${prefix}.scheduledDate không phải ngày YYYY-MM-DD hợp lệ.`);
+    } else if (m.scheduledDate !== expectedScheduledDate) {
+      errors.push(
+        `${prefix}.scheduledDate (${String(m.scheduledDate)}) không khớp ngày dự kiến tính từ ngày bắt đầu (${String(expectedScheduledDate)}).`
+      );
     }
+
     if (m.actualDate !== null && !isValidLocalDateString(m.actualDate)) {
       errors.push(`${prefix}.actualDate không phải ngày YYYY-MM-DD hợp lệ.`);
     }
@@ -696,47 +823,135 @@ function validateMilestones(
     }
 
     const localIds = new Set<string>();
+    const keptAttemptIds: string[] = [];
+
     for (const aid of m.attemptIds) {
-      if (!quizAttemptIds.has(aid)) {
+      const attempt = attemptById.get(aid);
+      if (!attempt) {
         errors.push(`${prefix}.attemptIds tham chiếu attemptId không tồn tại trong lịch sử: ${aid}`);
+        continue;
       }
       if (localIds.has(aid)) {
         errors.push(`${prefix}.attemptIds chứa attemptId trùng lặp: ${aid}`);
+        continue;
       }
       if (usedAttemptIdsAcrossMilestones.has(aid)) {
         errors.push(`attemptId ${aid} bị dùng lại cho nhiều mốc ôn tập khác nhau.`);
+        continue;
       }
       localIds.add(aid);
       usedAttemptIdsAcrossMilestones.add(aid);
+
+      // If legacy early migration demoted this attempt to 'extra', remove from milestone cleanly
+      if (allowLegacyEarlyMigration && attempt.phase === 'extra') {
+        continue;
+      }
+
+      // Attempt phase MUST match milestone phase!
+      if (attempt.phase !== phase) {
+        errors.push(
+          `${prefix}.attemptIds chứa lượt ${aid} có phase "${attempt.phase}" không khớp mốc "${phase}".`
+        );
+        continue;
+      }
+
+      // Scheduled milestone attempt date MUST NOT be before scheduledDate
+      if (
+        phase !== 'T0' &&
+        expectedScheduledDate !== null &&
+        compareLocalDates(attempt.finalizedLocalDate, expectedScheduledDate) < 0
+      ) {
+        errors.push(
+          `${prefix}.attemptIds chứa lượt ${aid} hoàn tất ngày ${attempt.finalizedLocalDate} trước hạn mở mốc ${expectedScheduledDate}.`
+        );
+        continue;
+      }
+
+      keptAttemptIds.push(aid);
     }
 
-    validated.push({
-      phase: m.phase as 'T0' | ScheduledReviewPhase,
-      dayOffset: (m.dayOffset as number | null) ?? null,
-      scheduledDate: (m.scheduledDate as string | null) ?? null,
+    const milestoneDraft: MilestoneRecord = {
+      phase,
+      dayOffset: expectedOffset,
+      scheduledDate: expectedScheduledDate,
       actualDate: (m.actualDate as string | null) ?? null,
-      attemptIds: [...(m.attemptIds as string[])],
+      attemptIds: keptAttemptIds,
       skipped: Boolean(m.skipped),
       missed: Boolean(m.missed),
-    });
+    };
+
+    // Validate actualDate consistency against FIRST valid passing independent attempt (or T0 first attempt)
+    const computedAchievedDate = computeMilestoneAchievedDate(milestoneDraft, mutableAttempts);
+
+    if (milestoneDraft.actualDate !== null) {
+      if (
+        phase !== 'T0' &&
+        expectedScheduledDate !== null &&
+        compareLocalDates(milestoneDraft.actualDate, expectedScheduledDate) < 0
+      ) {
+        if (allowLegacyEarlyMigration) {
+          milestoneDraft.actualDate = computedAchievedDate;
+          onMigratedLegacyEarly();
+          migrationNotes.push(
+            `Đã điều chỉnh ngày hoàn thành của mốc ${phase} theo lượt đạt độc lập hợp lệ đầu tiên (${computedAchievedDate ?? 'chưa đạt'}).`
+          );
+        } else {
+          errors.push(
+            `${prefix}.actualDate (${milestoneDraft.actualDate}) sớm hơn ngày mở mốc ${expectedScheduledDate}.`
+          );
+        }
+      } else if (milestoneDraft.actualDate !== computedAchievedDate) {
+        if (allowLegacyEarlyMigration) {
+          milestoneDraft.actualDate = computedAchievedDate;
+          onMigratedLegacyEarly();
+          migrationNotes.push(
+            `Đã chuẩn hóa ngày đạt của mốc ${phase} từ dữ liệu lượt làm thực tế (${computedAchievedDate ?? 'chưa đạt'}).`
+          );
+        } else {
+          errors.push(
+            `${prefix}.actualDate (${milestoneDraft.actualDate}) không khớp ngày đạt của lượt độc lập hợp lệ đầu tiên (${String(computedAchievedDate)}).`
+          );
+        }
+      }
+    } else if (computedAchievedDate !== null) {
+      if (allowLegacyEarlyMigration) {
+        milestoneDraft.actualDate = computedAchievedDate;
+      } else {
+        errors.push(
+          `${prefix}.actualDate đang rỗng nhưng có lượt đạt độc lập hợp lệ ngày ${computedAchievedDate}.`
+        );
+      }
+    }
+
+    validated.push(milestoneDraft);
   }
 
-  return validated;
+  return {
+    milestones: validated,
+    quizAttempts: mutableAttempts,
+  };
 }
 
 /**
- * Deep typed validator + Build 02 -> Build 03 safe migrator for GuidedStudyRecord.
- * Never trusts stored/imported scores or passedIndependent flags; recomputes from raw data.
+ * Deep typed validator + Build 02 & optional legacy Patch-5C migrator for GuidedStudyRecord.
+ * Never trusts stored/imported scores, passedIndependent flags, or milestone dates; recomputes from raw data.
  */
 export function validateGuidedStudyRecord(
   raw: unknown,
   lesson: LessonPackage,
-  expectedProfile: string
+  expectedProfile: string,
+  options: RecordValidationOptions = {}
 ): RecordValidationResult {
   const errors: string[] = [];
+  const migrationNotes: string[] = [];
   let migratedFromBuild02 = false;
-  const markMigrated = () => {
+  let migratedLegacyEarlyAttempts = false;
+
+  const markMigratedBuild02 = () => {
     migratedFromBuild02 = true;
+  };
+  const markMigratedLegacyEarly = () => {
+    migratedLegacyEarlyAttempts = true;
   };
 
   if (!isPlainObject(raw)) {
@@ -744,6 +959,8 @@ export function validateGuidedStudyRecord(
       valid: false,
       record: null,
       migratedFromBuild02: false,
+      migratedLegacyEarlyAttempts: false,
+      migrationNotes: [],
       errors: ['Dữ liệu tiến độ không phải đối tượng JSON hợp lệ.'],
     };
   }
@@ -764,7 +981,6 @@ export function validateGuidedStudyRecord(
     errors.push(`contentVersion không khớp (${String(raw.contentVersion)} !== ${lesson.contentVersion}).`);
   }
 
-  // Validate readSectionIds against actual lesson sections
   const validSectionIds = new Set(lesson.sections.map((s) => s.id));
   const readSectionIds: string[] = [];
   if (!Array.isArray(raw.readSectionIds) || !raw.readSectionIds.every((id) => typeof id === 'string')) {
@@ -789,7 +1005,6 @@ export function validateGuidedStudyRecord(
     errors.push(`lastTab không thuộc danh sách tab hợp lệ: ${String(raw.lastTab)}`);
   }
 
-  // Validate flashcardRatings against actual flashcard IDs
   const validCardIds = new Set(lesson.flashcards.map((c) => c.id));
   const flashcardRatings: Record<string, FlashcardRating> = {};
   if (!isPlainObject(raw.flashcardRatings)) {
@@ -806,15 +1021,13 @@ export function validateGuidedStudyRecord(
     }
   }
 
-  // Validate updatedAt (empty string allowed for untouched empty record)
   if (typeof raw.updatedAt !== 'string' || (raw.updatedAt !== '' && !isValidIsoTimestamp(raw.updatedAt))) {
     errors.push('updatedAt phải là chuỗi rỗng hoặc ISO timestamp hợp lệ.');
   }
 
-  // Validate firstStudyLocalDate (Build 02 migration: undefined -> null)
   let firstStudyLocalDate: string | null = null;
   if (raw.firstStudyLocalDate === undefined) {
-    markMigrated();
+    markMigratedBuild02();
     firstStudyLocalDate = null;
   } else if (raw.firstStudyLocalDate === null) {
     firstStudyLocalDate = null;
@@ -824,11 +1037,15 @@ export function validateGuidedStudyRecord(
     errors.push(`firstStudyLocalDate không phải ngày YYYY-MM-DD hợp lệ: ${String(raw.firstStudyLocalDate)}`);
   }
 
-  // Validate drafts
-  const activeQuizDraft = validateQuizDraft(raw.activeQuizDraft, lesson, errors, markMigrated);
+  const activeQuizDraft = validateQuizDraft(
+    raw.activeQuizDraft,
+    lesson,
+    firstStudyLocalDate,
+    errors,
+    markMigratedBuild02
+  );
   const activePracticeDraft = validatePracticeDraft(raw.activePracticeDraft, lesson, errors);
 
-  // Enforce single active unsubmitted draft invariant
   if (
     activeQuizDraft &&
     activeQuizDraft.submittedAt === null &&
@@ -838,14 +1055,20 @@ export function validateGuidedStudyRecord(
     errors.push('Không được tồn tại đồng thời hai lượt nháp chưa nộp (quiz và thực hành).');
   }
 
-  // Validate quizAttempts & uniqueness of attemptId
+  // Unique attemptId across ALL quizAttempts, practiceAttempts, activeQuizDraft, activePracticeDraft
   const seenAttemptIds = new Set<string>();
   const quizAttempts: CompletedQuizAttempt[] = [];
   if (!Array.isArray(raw.quizAttempts)) {
     errors.push('quizAttempts phải là mảng.');
   } else {
     for (let i = 0; i < raw.quizAttempts.length; i++) {
-      const attempt = validateCompletedQuizAttempt(raw.quizAttempts[i], i, lesson, errors, markMigrated);
+      const attempt = validateCompletedQuizAttempt(
+        raw.quizAttempts[i],
+        i,
+        lesson,
+        errors,
+        markMigratedBuild02
+      );
       if (attempt) {
         if (seenAttemptIds.has(attempt.attemptId)) {
           errors.push(`quizAttempts chứa attemptId trùng lặp: ${attempt.attemptId}`);
@@ -857,13 +1080,18 @@ export function validateGuidedStudyRecord(
     }
   }
 
-  // Validate practiceAttempts & uniqueness of attemptId
   const practiceAttempts: CompletedPracticeAttempt[] = [];
   if (!Array.isArray(raw.practiceAttempts)) {
     errors.push('practiceAttempts phải là mảng.');
   } else {
     for (let i = 0; i < raw.practiceAttempts.length; i++) {
-      const attempt = validateCompletedPracticeAttempt(raw.practiceAttempts[i], i, lesson, errors, markMigrated);
+      const attempt = validateCompletedPracticeAttempt(
+        raw.practiceAttempts[i],
+        i,
+        lesson,
+        errors,
+        markMigratedBuild02
+      );
       if (attempt) {
         if (seenAttemptIds.has(attempt.attemptId)) {
           errors.push(`practiceAttempts chứa attemptId trùng lặp: ${attempt.attemptId}`);
@@ -875,22 +1103,40 @@ export function validateGuidedStudyRecord(
     }
   }
 
-  // Active draft attemptId must not collide with an already finalized attemptId
-  if (activeQuizDraft && seenAttemptIds.has(activeQuizDraft.attemptId)) {
-    errors.push(`activeQuizDraft.attemptId (${activeQuizDraft.attemptId}) trùng với lượt đã chốt trong lịch sử.`);
+  if (activeQuizDraft) {
+    if (seenAttemptIds.has(activeQuizDraft.attemptId)) {
+      errors.push(`activeQuizDraft.attemptId (${activeQuizDraft.attemptId}) trùng với lượt đã chốt trong lịch sử.`);
+    } else {
+      seenAttemptIds.add(activeQuizDraft.attemptId);
+    }
   }
-  if (activePracticeDraft && seenAttemptIds.has(activePracticeDraft.attemptId)) {
-    errors.push(`activePracticeDraft.attemptId (${activePracticeDraft.attemptId}) trùng với lượt đã chốt trong lịch sử.`);
+  if (activePracticeDraft) {
+    if (seenAttemptIds.has(activePracticeDraft.attemptId)) {
+      errors.push(`activePracticeDraft.attemptId (${activePracticeDraft.attemptId}) trùng với lượt khác.`);
+    } else {
+      seenAttemptIds.add(activePracticeDraft.attemptId);
+    }
   }
 
-  const quizAttemptIds = new Set(quizAttempts.map((a) => a.attemptId));
-  const milestones = validateMilestones(raw.milestones, lesson, quizAttemptIds, errors, markMigrated);
+  const { milestones, quizAttempts: normalizedQuizAttempts } = validateMilestonesAndPhaseIntegrity(
+    raw.milestones,
+    lesson,
+    firstStudyLocalDate,
+    quizAttempts,
+    options,
+    errors,
+    migrationNotes,
+    markMigratedBuild02,
+    markMigratedLegacyEarly
+  );
 
   if (errors.length > 0) {
     return {
       valid: false,
       record: null,
       migratedFromBuild02: false,
+      migratedLegacyEarlyAttempts: false,
+      migrationNotes: [],
       errors,
     };
   }
@@ -898,6 +1144,8 @@ export function validateGuidedStudyRecord(
   return {
     valid: true,
     migratedFromBuild02,
+    migratedLegacyEarlyAttempts,
+    migrationNotes,
     errors: [],
     record: {
       recordVersion: 1,
@@ -912,7 +1160,7 @@ export function validateGuidedStudyRecord(
       firstStudyLocalDate,
       milestones,
       activeQuizDraft,
-      quizAttempts,
+      quizAttempts: normalizedQuizAttempts,
       activePracticeDraft,
       practiceAttempts,
       updatedAt: raw.updatedAt as string,

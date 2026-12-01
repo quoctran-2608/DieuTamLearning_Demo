@@ -19,6 +19,7 @@ import type { FlashcardRating } from '../../domain/flashcard';
 import type { CompletedQuizAttempt, QuizDraft } from '../../domain/quiz';
 import type { CompletedPracticeAttempt, PracticeDraft } from '../../domain/practice';
 import {
+  applyQuizAttemptFinalization,
   evaluateLessonReviewSummary,
   getTodayLocalDate,
   scheduleMilestonesFromStartDate,
@@ -59,6 +60,7 @@ interface LessonWorkspaceProps {
   activeTab: LessonTabId;
   studyRecord: GuidedStudyRecord;
   corruptEntry: CorruptRecordEntry | null;
+  migrationNotes?: string[];
   storageWarning: string | null;
   activeDraftLock: ActiveDraftLock | null;
   preferredQuizPhase: ReviewPhase;
@@ -78,6 +80,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   activeTab,
   studyRecord,
   corruptEntry,
+  migrationNotes = [],
   storageWarning,
   activeDraftLock,
   preferredQuizPhase,
@@ -96,11 +99,13 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   const [highlightedRefId, setHighlightedRefId] = React.useState<string | null>(null);
   const [drawerRefId, setDrawerRefId] = React.useState<string | null>(null);
   const [focusedSectionId, setFocusedSectionId] = React.useState<string | null>(null);
+  const [lastQuizFinalizeNotice, setLastQuizFinalizeNotice] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     setHighlightedRefId(null);
     setDrawerRefId(null);
     setFocusedSectionId(null);
+    setLastQuizFinalizeNotice(null);
   }, [lesson.id]);
 
   // Defense-in-depth: never render another tab's help/answers while this lesson has an unsubmitted non-assisted draft
@@ -206,44 +211,26 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   };
 
   const handleFinalizeQuizAttempt = (attempt: CompletedQuizAttempt) => {
-    // Guard against duplicate attemptId
-    if (studyRecord.quizAttempts.some((a) => a.attemptId === attempt.attemptId)) {
-      return;
-    }
+    // Pure domain transition: enforces eligibility at finalize time, preserves history as 'extra' if early,
+    // prevents duplicate attemptId, and locks actualDate strictly from the FIRST valid independent passing attempt.
+    const transition = applyQuizAttemptFinalization(
+      lesson,
+      {
+        firstStudyLocalDate: studyRecord.firstStudyLocalDate,
+        milestones: studyRecord.milestones,
+        quizAttempts: studyRecord.quizAttempts,
+      },
+      attempt
+    );
 
-    let firstStudyLocalDate = studyRecord.firstStudyLocalDate;
-    let milestones = [...studyRecord.milestones];
-
-    // Lock firstStudyLocalDate ONLY on finishing T0 or starting D0 (never on page open)
-    if (!firstStudyLocalDate && (attempt.phase === 'T0' || attempt.phase === 'D0')) {
-      firstStudyLocalDate = attempt.finalizedLocalDate;
-      milestones = scheduleMilestonesFromStartDate(lesson, milestones, firstStudyLocalDate);
-      if (attempt.phase === 'D0') {
-        milestones = milestones.map((m) => (m.phase === 'T0' ? { ...m, skipped: true } : m));
-      }
-    } else if (firstStudyLocalDate) {
-      milestones = scheduleMilestonesFromStartDate(lesson, milestones, firstStudyLocalDate);
-    }
-
-    // Link attemptId ONLY to its exact matching milestone (never reuse one attempt across milestones)
-    if (attempt.phase !== 'extra') {
-      milestones = milestones.map((m) => {
-        if (m.phase !== attempt.phase) return m;
-        if (m.attemptIds.includes(attempt.attemptId)) return m;
-        return {
-          ...m,
-          attemptIds: [...m.attemptIds, attempt.attemptId],
-          actualDate: attempt.finalizedLocalDate,
-        };
-      });
-    }
+    setLastQuizFinalizeNotice(transition.notice);
 
     persistRecord({
       ...studyRecord,
-      firstStudyLocalDate,
-      milestones,
+      firstStudyLocalDate: transition.firstStudyLocalDate,
+      milestones: transition.milestones,
       activeQuizDraft: null,
-      quizAttempts: [...studyRecord.quizAttempts, attempt],
+      quizAttempts: transition.quizAttempts,
       lastTab: 'trac-nghiem',
       updatedAt: new Date().toISOString(),
     });
@@ -524,8 +511,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               activeDraft={studyRecord.activeQuizDraft}
               history={studyRecord.quizAttempts}
               firstStudyLocalDate={studyRecord.firstStudyLocalDate}
+              milestones={studyRecord.milestones}
               preferredPhase={preferredQuizPhase}
               activeDraftLock={activeDraftLock}
+              lastFinalizeNotice={lastQuizFinalizeNotice}
               onSaveDraft={handleSaveQuizDraft}
               onFinalizeAttempt={handleFinalizeQuizAttempt}
               onRequestExitWithHelp={() => onSelectTab('bai-giang')}
@@ -553,6 +542,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               lesson={lesson}
               studyRecord={studyRecord}
               activeDraftLock={activeDraftLock}
+              migrationNotes={migrationNotes}
               onStartQuizForPhase={(phase) => onLaunchQuizPhase(lesson.id, phase)}
               onSkipT0AndStartToday={handleSkipT0AndStartToday}
               onOpenPracticeTab={() => onSelectTab('thuc-hanh')}

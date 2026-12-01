@@ -25,7 +25,11 @@ import {
   type PackageImportPreview,
 } from './content/catalogStore';
 import type { LessonPackage, LessonTabId, ValidationResult } from './content/types';
-import type { ReviewPhase } from './domain/review';
+import {
+  getTodayLocalDate,
+  isPhaseEligibleForDate,
+  type ReviewPhase,
+} from './domain/review';
 import {
   evaluateRouteGuard,
   getLockedRouteForDraft,
@@ -44,7 +48,7 @@ import {
   type GuidedStudyRecord,
 } from './storage/localStore';
 import {
-  applyProgressImport,
+  applyProgressImportValidated,
   type ConflictResolutionStrategy,
   type ProgressImportAnalysis,
 } from './storage/progressTransfer';
@@ -84,6 +88,9 @@ export default function App() {
   const [corruptByLessonId, setCorruptByLessonId] = React.useState<
     Record<string, CorruptRecordEntry>
   >(() => initialStorageBoot.corruptByLessonId);
+  const [migrationNotesByLessonId, setMigrationNotesByLessonId] = React.useState<
+    Record<string, string[]>
+  >(() => initialStorageBoot.migrationNotesByLessonId);
   const [storageAvailable, setStorageAvailable] = React.useState<boolean>(
     () => initialStorageBoot.storageAvailable
   );
@@ -329,6 +336,9 @@ export default function App() {
       const nextRecords = { ...recordsRef.current, [pkg.id]: loaded.record };
       recordsRef.current = nextRecords;
       setRecordsByLessonId(nextRecords);
+      if (loaded.migrationNotes.length > 0) {
+        setMigrationNotesByLessonId((prev) => ({ ...prev, [pkg.id]: loaded.migrationNotes }));
+      }
       if (loaded.status === 'corrupt_data' && loaded.rawCorruptPayload !== null) {
         const nextCorrupt = {
           ...corruptRef.current,
@@ -357,13 +367,30 @@ export default function App() {
     setRegistry(nextReg);
   }, []);
 
-  // Progress import apply
+  // Hardened progress import apply: validates merged result BEFORE commit; refuses safely without touching good/corrupt data
   const handleApplyProgressImport = React.useCallback(
     (
       analysis: ProgressImportAnalysis,
       strategy: ConflictResolutionStrategy
-    ): { savedAll: boolean; errorMessage: string | null } => {
-      const merged = applyProgressImport(analysis, strategy, recordsRef.current);
+    ): { applied: boolean; savedAll: boolean; errors: string[]; errorMessage: string | null } => {
+      const mergeRes = applyProgressImportValidated(
+        analysis,
+        strategy,
+        recordsRef.current,
+        registryRef.current.lessons,
+        DEFAULT_PROFILE
+      );
+
+      if (!mergeRes.applied || !mergeRes.valid) {
+        return {
+          applied: false,
+          savedAll: false,
+          errors: mergeRes.errors,
+          errorMessage: mergeRes.errors.join(' | '),
+        };
+      }
+
+      const merged = mergeRes.mergedRecordsByLessonId;
       recordsRef.current = merged;
       activeDraftLockRef.current = findActiveUnsubmittedDraftAcrossProfile(merged);
       setRecordsByLessonId(merged);
@@ -374,20 +401,17 @@ export default function App() {
         const lesson = registryRef.current.lessons[lessonId];
         const rec = merged[lessonId];
         if (!lesson || !rec) continue;
+        // Preserve raw corrupt payload if this lesson was quarantined unless user explicitly cleared it
+        const isQuarantined = Boolean(corruptRef.current[lessonId]);
         const res = saveGuidedStudyRecord(lesson, rec, DEFAULT_PROFILE, {
-          allowOverwriteCorrupt: true,
+          allowOverwriteCorrupt: !isQuarantined,
         });
         if (!res.saved) {
           savedAll = false;
           firstError = firstError ?? res.errorMessage;
-        } else if (corruptRef.current[lessonId]) {
-          const nextCorrupt = { ...corruptRef.current };
-          delete nextCorrupt[lessonId];
-          corruptRef.current = nextCorrupt;
-          setCorruptByLessonId(nextCorrupt);
         }
       }
-      return { savedAll, errorMessage: firstError };
+      return { applied: true, savedAll, errors: [], errorMessage: firstError };
     },
     []
   );
@@ -440,6 +464,22 @@ export default function App() {
 
   const handleLaunchQuizPhase = React.useCallback(
     (lessonId: string, phase: ReviewPhase) => {
+      const lesson = registryRef.current.lessons[lessonId];
+      const rec = recordsRef.current[lessonId];
+      if (lesson) {
+        const check = isPhaseEligibleForDate(
+          lesson,
+          rec?.firstStudyLocalDate ?? null,
+          rec?.milestones ?? [],
+          phase,
+          getTodayLocalDate()
+        );
+        if (!check.eligible) {
+          // Never allow launching an ineligible future milestone — route to review tab honestly
+          requestNavigate({ name: 'lesson', lessonId, tab: 'on-tap' });
+          return;
+        }
+      }
       setPreferredQuizPhaseByLesson((prev) => ({ ...prev, [lessonId]: phase }));
       requestNavigate({ name: 'lesson', lessonId, tab: 'trac-nghiem' });
     },
@@ -608,9 +648,27 @@ export default function App() {
       const lessonRecord =
         recordsByLessonId[activeLesson.id] ??
         createEmptyGuidedRecord(activeLesson, DEFAULT_PROFILE);
-      const defaultPhase: ReviewPhase =
+      const rawPreferred: ReviewPhase =
         preferredQuizPhaseByLesson[activeLesson.id] ??
         (lessonRecord.firstStudyLocalDate ? 'D0' : 'T0');
+      const today = getTodayLocalDate();
+      const defaultPhase: ReviewPhase = isPhaseEligibleForDate(
+        activeLesson,
+        lessonRecord.firstStudyLocalDate,
+        lessonRecord.milestones,
+        rawPreferred,
+        today
+      ).eligible
+        ? rawPreferred
+        : isPhaseEligibleForDate(
+            activeLesson,
+            lessonRecord.firstStudyLocalDate,
+            lessonRecord.milestones,
+            'D0',
+            today
+          ).eligible
+        ? 'D0'
+        : 'extra';
 
       return (
         <LessonWorkspace
@@ -619,6 +677,7 @@ export default function App() {
           activeTab={safeRoute.tab}
           studyRecord={lessonRecord}
           corruptEntry={corruptByLessonId[activeLesson.id] ?? null}
+          migrationNotes={migrationNotesByLessonId[activeLesson.id] ?? []}
           storageWarning={!storageAvailable ? storageErrorMessage : null}
           activeDraftLock={activeDraftLock}
           preferredQuizPhase={defaultPhase}
@@ -658,6 +717,7 @@ export default function App() {
         stats={stats}
         recordsByLessonId={recordsByLessonId}
         corruptByLessonId={corruptByLessonId}
+        migrationNotesByLessonId={migrationNotesByLessonId}
         storageAvailable={storageAvailable}
         storageErrorMessage={storageErrorMessage}
         activeDraftLock={activeDraftLock}

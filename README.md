@@ -35,12 +35,13 @@ npm run build
 npm run preview
 ```
 
-### Chạy bộ kiểm thử nghiệm thu (Gate 01 / Gate 02 / Gate 03)
+### Chạy bộ kiểm thử nghiệm thu (Gate 01 / Gate 02 / Gate 03 / Patch 5C R1)
 
 ```bash
 npx tsx scripts/verify-gate01.ts
 npx tsx scripts/verify-gate02.ts
 npx tsx scripts/verify-gate03.ts
+npx tsx scripts/verify-patch5c.ts
 ```
 
 ---
@@ -56,7 +57,8 @@ npx tsx scripts/verify-gate03.ts
 ├── scripts/
 │   ├── verify-gate01.ts           # Kiểm thử Gate 01 (Schema, SHA-256, nợ VND, danh mục, import an toàn)
 │   ├── verify-gate02.ts           # Kiểm thử Gate 02 (Ví dụ M, Flashcard, Quiz, Thực hành N, video & dist hygiene)
-│   └── verify-gate03.ts           # Kiểm thử Gate 03 (Route guard, validator sâu, lịch ôn D0-D30, export/import, SSR)
+│   ├── verify-gate03.ts           # Kiểm thử Gate 03 (Route guard, validator sâu, lịch ôn D0-D30, export/import, SSR)
+│   └── verify-patch5c.ts          # Kiểm thử Patch 5C R1 (chặn ôn trước hạn, ngày đạt đầu tiên, merge an toàn, contentVersion)
 ├── src/
 │   ├── content/                   # Nạp & kiểm định gói bài học (Ajv 2020 + SHA-256 + tham chiếu + lưu gói nhập thêm)
 │   ├── domain/                    # Nghiệp vụ thuần (nợ VND nguyên, video YouTube, flashcard, quiz, thực hành, lịch ôn, route guard)
@@ -71,11 +73,16 @@ npx tsx scripts/verify-gate03.ts
 └── vite.config.ts                 # Cấu hình Vite + plugin loại bỏ dist/assets/aistudio
 ```
 
+### Phạm vi Xuất / Nhập / Đặt lại tiến độ (`contentVersion`)
+
+- Chức năng **Xuất JSON tiến độ**, **Nhập JSON tiến độ** và **Đặt lại tiến độ** chỉ áp dụng cho **`contentVersion` đang hoạt động** của các gói bài học đang nạp — **không phải** bản sao lưu toàn bộ mọi phiên bản lịch sử cũ.
+- Các bản ghi tiến độ của phiên bản nội dung cũ trong `localStorage` luôn được giữ tách biệt, không ghi đè và không cộng điểm sang phiên bản mới.
+
 ---
 
-## Hướng dẫn xuất tệp ZIP từ Google AI Studio Build (cho giai đoạn rà soát 5C)
+## Hướng dẫn đồng bộ GitHub & xuất tệp ZIP sạch (sau Patch 5C R1)
 
-1. Mở project hiện tại trong **Google AI Studio Build**.
-2. Kiểm tra lần cuối các thay đổi đã được lưu và đồng bộ GitHub (nếu dùng nút **Save / Sync to GitHub** trên thanh công cụ trên cùng).
-3. Nhấp vào nút **Download / Export project (ZIP)** ở góc trên bên phải trình soạn thảo mã nguồn trong Google AI Studio Build để tải toàn bộ mã nguồn dự án về máy.
-4. Lưu ý: thư mục `public/assets/aistudio/` chứa tệp đầu vào nội bộ lúc khởi tạo; plugin trong `vite.config.ts` đã tự động loại bỏ thư mục này khỏi `dist/` khi chạy `npm run build`. Nếu chia sẻ tệp ZIP để rà soát mã nguồn giai đoạn 5C, có thể giữ nguyên cấu trúc dự án hoặc bỏ `node_modules/` và `dist/` để tệp gọn nhẹ.
+1. Mở project hiện tại trong **Google AI Studio Build** và nhấp **Save / Sync to GitHub** trên thanh công cụ để đồng bộ mã nguồn lên repository GitHub.
+2. Nhấp **Download / Export project (ZIP)** để tải mã nguồn về máy.
+3. Khi đóng gói ZIP gửi rà soát, cần loại trừ `node_modules/`, tệp `.env` (nếu có), thông tin xác thực và tài liệu đầu vào nội bộ (`public/assets/aistudio/`). Plugin trong `vite.config.ts` cũng tự động loại `public/assets/aistudio/` khỏi bản build `dist/`.
+
