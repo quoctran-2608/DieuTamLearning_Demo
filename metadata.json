@@ -1,0 +1,6 @@
+{
+  "name": "Diệu Tâm Learning",
+  "description": "Ứng dụng học tập luật thuế thử nghiệm nội bộ của Diệu Tâm Academy (không sử dụng AI trong luồng học).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1996 @@
+AI STUDIO BUILD INPUT — ĐỌC NGUYÊN VĂN
+
+OVERRIDE mới nhất: # Diệu Tâm Learning — bàn giao chặng 5B
+01/12/2026 | Pilot nội bộ | Bộ đầu vào xây app, chưa phải app chạy thật
+
+## Thay đổi được người dùng duyệt
+QLT-002 phát từ YouTube: https://www.youtube.com/watch?v=bJ_3ywgxsXA. Không upload hoặc chọn MP4 trong app. Nhúng bằng URL https://www.youtube-nocookie.com/embed/bJ_3ywgxsXA, tạo từ videoId hợp lệ trong JSON; không dùng URL cố định trong component. Nút “Mở trên YouTube” luôn có. Không yêu cầu YouTube Data API, không tải video, không autoplay, không chặn chức năng học khi player lỗi. YouTube có thể không cho nhúng tùy quyền/cài đặt; cần thử trong preview có HTTP Referer, không đặt no-referrer. Không làm giả việc xem xong; V1 cho người học tự đánh dấu đã xem (tách khỏi điểm/đạt). Không tự lưu timestamp phát nếu chưa dùng API player hợp lệ. Không yêu cầu sửa quyền công khai; trạng thái YouTube do người dùng quản lý, chưa xác minh.
+
+Bản MP4 và QA R01 vẫn lưu nguyên trong Drive. Không khẳng định bản YouTube có cùng hash/thời lượng/nội dung; `video-r02-youtube` là nguồn phát mới, status `unreviewed`, transcript `missing`, ghi rõ QA hình ảnh chỉ thuộc MP4 gốc. Toàn bộ bài học và nguồn giữ nguyên; contentVersion 1.0.0, schemaVersion/packageVersion 1.1.0, catalog giữ nguyên 1.0.0. Schema V1.1 chấp nhận gói cũ 1.0.0 (Drive) nhưng pilot hiện tại không triển khai MP4/Drive player. Nếu nhập legacy video, báo chưa hỗ trợ hoặc dùng hướng dẫn nguồn mới; không coi là playable. Không coi URL YouTube là phê duyệt chuyên môn hoặc công bố app; publication blocked giữ nguyên.
+
+## 3 lượt xây app trong cùng một project Build
+1. Mở https://aistudio.google.com/apps hoặc https://aistudio.google.com/ → Build → tạo web app mới. Đặt tên Diệu Tâm Learning. Không chọn chức năng Gemini runtime.
+2. Giải nén ZIP. Dán `prompts/01_Build_Core.txt` vào ô chat Build. Dùng Add files nếu hỗ trợ, đính kèm `AI_Studio_Build_Input.txt` (gồm nguyên văn dữ liệu và thiết kế); nếu không đọc được file, mở file bằng editor, sao chép nguyên văn vào sau prompt. Không yêu cầu AI mở private Drive URL, không để AI tự tái tạo dữ liệu. Có thể đính kèm hai ảnh Preview Desktop/Mobile để tham khảo bố cục. Nếu editor hỗ trợ nhập file, ưu tiên đưa nguyên các JSON ở thư mục AI_Studio_input vào project đúng đường dẫn data. Không giả định Build hỗ trợ import ZIP tài liệu trực tiếp.
+3. Chờ lượt 01 kết thúc, xem Preview và báo lỗi nếu có. Không tạo project mới. Sau khi đạt các gate được nêu trong prompt 01, gửi `prompts/02_Build_Interactive.txt` trong cùng chat. Sau gate 02, gửi `prompts/03_Build_Progress_QA.txt`. Các lượt không phải tạo 3 ứng dụng; là 3 phần của một app. Không deploy/share public.
+4. Sau lượt 03: xuất source ZIP từ Build nếu có, gửi ZIP và ảnh preview (desktop/iPad/mobile), kèm build/test log cho ChatGPT để thực hiện 5C. Chỉ coi test là pass khi đã chạy; app chưa được chuyên gia duyệt nội dung/video. Nếu công cụ Build không hỗ trợ thao tác, báo đúng blocker thay vì bỏ qua kiểm thử.
+
+## Tệp và ưu tiên
+- AI_Studio_Build_Input.txt: dữ liệu nguyên văn từ JSON V1.1 và thiết kế 5A; khối OVERRIDE đứng đầu sửa các yêu cầu video legacy. Dùng để đưa vào Build, không phải một file runtime.
+- AI_Studio_input/: JSON, schema, catalog, validator, báo cáo, PRD/UX/test matrix/ảnh gốc 5A. Các tài liệu 5A giữ nguyên để lưu lịch sử; áp dụng OVERRIDE mới cho video và luật kiểm duyệt khi triển khai.
+- prompts/: ba prompt theo từng gate. Không sửa kiến thức để làm UI đẹp. Kiểm tra JSON sau khi AI tạo file bằng validator và so sánh hash manifest; tuyệt đối không thay bằng mock.
+- SHA256SUMS.txt: hash các tệp gói đầu vào (không gồm chính manifest), dùng kiểm tra chính xác dữ liệu khi copy/import. Không phải hash YouTube.
+
+## Nguồn kỹ thuật chính thức
+- Google AI Studio Build: https://ai.google.dev/gemini-api/docs/aistudio-build-mode
+- YouTube nhúng và HTTP Referer: https://support.google.com/youtube/answer/171780
+- Quyền riêng tư video: https://support.google.com/youtube/answer/157177
+
+## Kiểm tra đã thực hiện / giới hạn
+Đã kiểm JSON Schema, cấu trúc 10 phần, hash 3 snapshot nguồn, refs, catalog 35 bài, phép tính 101/71/46/34 triệu, đáp án quiz, trạng thái pilot, ID YouTube đúng cú pháp và URL khớp. Không kiểm phát thực tế/allow embedding/visibility của YouTube, chưa kiểm transcript, không duyệt pháp lý mới. Chưa tạo app trong tài khoản Google AI Studio, chưa có build/typecheck/UI runtime. Chặng 5B là bàn giao triển khai; phải nhận lại app để chốt 5B/kiểm 5C.
+
+
+===== BEGIN FILE 01_PRD_Dieu_Tam_Learning_V1.md =====
+# Diệu Tâm Learning | Đặc tả sản phẩm V1.0
+Chặng 5A • 01/12/2026 • Thiết kế đề xuất để duyệt, chưa triển khai app
+
+## 1. Mục tiêu và nguyên tắc
+Người học luật thuế thường khó hiểu, dễ quên. App gom bài giảng, video, sơ đồ, ví dụ, flashcard, câu hỏi, thực hành và lịch ôn vào một nơi. Thành công là người học tự giải thích và vận dụng được, không phải xem hết video. Một app, nhiều môn/bài; dữ liệu gốc và căn cứ lưu Drive; package JSON là bản phân phối. Không tự tạo kiến thức pháp luật hoặc chấm bằng LLM. Giữ 10 phần bài gốc; các tab là cách tiếp cận, không thay thế giáo trình. Đối tượng pilot: người học cá nhân trên desktop, iPad, điện thoại; tiếng Việt. Không cần đăng nhập, không phát sinh API AI trong luồng học chính.
+
+## 2. Phạm vi và dữ liệu thật
+- Course QLT108, catalog 35 bài A–F. Chỉ QLT-002 có package; QLT-006, QLT-011 có bài gốc chưa đóng gói; 32 bài planned. Không khóa 002 vì 001 chưa có package. Không tạo bài giả. Đọc catalog và lesson bằng code, không hardcode kiến thức vào component.
+- QLT-002: schemaVersion/contentVersion/packageVersion 1.0.0; 10 sections, 3 sources, 12 references; 5 quiz (4 chọn một, 1 tự kiểm), 3 flashcards; 2 cases (M minh họa, N thực hành); 1 decision_sequence; video-r01 dài 339.94s, Drive riêng tư. Chưa duyệt lời thoại (missing); visual_review_only, legal source_checked_not_expert_approved, learning internal_pilot, publication blocked. Không đổi trạng thái theo điểm học.
+- Nguồn và snapshot pháp lý đã được kiểm ở chặng 2, không phải tái thẩm định hiện hành. Điều 4 khoản 1–4; locator nguồn phải hiện đúng verbatim/paraphrase/illustration/pedagogy. Mốc pháp lý lấy legalAsOf, không gán ngày hôm nay thay cho ngày đối chiếu. Không trích đoạn tham chiếu Điều 14/38/39 như nguyên văn khi dữ liệu đánh dấu paraphrase.
+- Video lấy link từ package; ưu tiên người dùng chọn MP4 local, object URL chỉ dùng phiên hiện tại (revoke khi thay/đóng); không tự upload. Drive mở tab riêng, tùy quyền của người học; nhúng không đảm bảo, không dùng access token trong client, không tự đổi chia sẻ. Không giả báo đã xem hết khi chỉ mở link.
+
+## 3. Luồng sản phẩm
+Trang chủ → Chọn môn → Danh mục phần/bài → Bài QLT-002. Mặc định hướng dẫn bắt đầu: T0 (khuyến khích, có thể bỏ qua và ghi skipped) → đọc hoặc xem video → sơ đồ/ví dụ → flashcard → tự kiểm D0 → thực hành → xem lịch D1/D7/D30. Cho phép học tự do bất kỳ tab; không buộc xem video nếu không có quyền truy cập. Hiện CTA theo việc tiếp theo thực sự; không gọi đạt chỉ vì xem hoặc tick hoàn thành.
+
+Hai chế độ học:
+- Học có hướng dẫn: truy cập 9 mục, được xem ví dụ, nguồn và đáp án sau khi tự thử; nút "Bắt đầu tự kiểm" riêng.
+- Tự kiểm không trợ giúp: trạng thái active attempt cấp app (không chỉ cấp tab), ẩn nội dung giảng, flashcard mặt sau, nguồn answers, ví dụ, lịch sử đáp án, nút chuyển bài/đổi tab dẫn tới đáp án. Thoát cần xác nhận, đánh dấu assisted nếu đã mở trợ giúp, không tính lượt độc lập. Khôi phục active attempt khi refresh. Sau nộp: mở feedback/rubric, tự xác nhận lý do trước khi tính điểm. T0 không lộ đáp án trong quá trình làm; có thể xem sau khi nộp (kết quả T0 không chứng minh nhớ lâu).
+- Practice N có lượt riêng; nhập lựa chọn, số nợ, lý do loại, 3 cửa và biến thể gia hạn; không hiển thị đáp án sớm, không tái dùng kết quả ví dụ M làm điểm thực hành. Nếu thoát trợ giúp thì assisted. Sau nộp đối chiếu dữ liệu và rubric. Chọn đúng số nhưng sai dòng/lý do không đạt rubric tương ứng.
+
+## 4. Màn hình và yêu cầu chức năng
+| ID | Màn hình | Yêu cầu |
+|---|---|---|
+| H01 | Trang chủ | Tiếp tục học; bài khả dụng; số bài đến hạn ôn; trạng thái pilot, không fake streak/progress. |
+| H02 | Danh mục | 6 phần theo catalog, 35 bài, tìm tên/mã/điều, badge trạng thái; 002 mở, bài chưa có package chỉ hiển thị metadata. |
+| H03 | Bài giảng | Mục lục 10 phần, Markdown đã sanitize, liên kết nguồn, đọc theo phần; giữ nội dung đầy đủ. |
+| H04 | Video | Player local + mở Drive, warning video chỉ duyệt hình, vị trí xem (nếu local), hỗ trợ keyboard/caption khi có; không sinh phụ đề. |
+| H05 | Sơ đồ | 3 câu hỏi, có/không và kết quả lấy diagram.steps, chú thích mô hình sư phạm. |
+| H06 | Ví dụ | Công ty M, 6 dòng, đơn vị rõ, giả định, lý do loại 50/6; chọn số nộp GTGT trong giới hạn, kết quả tính code VND nguyên. |
+| H07 | Flashcard | 3 thẻ, lật sau hành động, tự đánh giá nhớ/chưa nhớ; xếp chưa nhớ trước, không coi thẻ là chứng nhận. |
+| H08 | Trắc nghiệm | 5 câu, giải thích trước khi nộp, chấm choice theo ID; câu mở và lý do tự đối chiếu rubric. |
+| H09 | Thực hành | N: lựa chọn dòng, số tiền, lý do, biến thể; 4 rubric, tự chấm phần diễn giải, không AI. |
+| H10 | Ôn tập | T0/D0/D1/D7/D30, mốc ngày học đầu, lịch sử nhiều lượt, đến hạn/quá hạn, tiếp tục học. |
+| H11 | Tra cứu | source + locator + kind + snapshot; không hiển thị source answers trong attempt; mở Drive nếu có quyền. |
+| H12 | Cài đặt | Local profile không PII, xuất/nhập tiến độ JSON, reset xác nhận, nhập package hợp lệ, không xuất bản. |
+
+## 5. Kiến trúc thực thi đề xuất cho 5B
+React + TypeScript, build tĩnh bằng Vite nếu môi trường AI Studio hỗ trợ. Có thể dùng frontend trong scaffold full-stack của AI Studio nhưng không thêm server không cần thiết. Tách lớp `content` (loader, schema validator, reference resolver, catalog), `domain` (debt, grading, review scheduling, status guard), `storage` (local progress, import/export), `ui` (route layout, lesson tabs, attempt overlay). Routes đề xuất `/`, `/course/:courseId`, `/lesson/:lessonId/:tab`, `/review`, `/settings`. History fallback khi deploy hoặc hash router trong pilot. Schema Draft 2020-12 validator dùng Ajv 2020 nếu khả dụng; bổ sung kiểm ID duy nhất, ref integrity, 10 sections, source hash (UTF-8, SHA-256), số tiền integer không âm, paid ≤ amount, kết quả tính lại khớp, catalog/lesson ID và version. Không chạy eval, công thức hay JS từ JSON. Chỉ chấp nhận loại renderer đã hỗ trợ; unsupported → thông báo rõ, không âm thầm bỏ nội dung. Package nhập sai không ghi đè bản cũ. Cập nhật metadata catalog một cách có kiểm soát; 1 package mới hợp lệ được lưu và mở cùng renderer mà không sửa component. Dữ liệu nội bộ không được đưa lên hosting public (kể cả bundle tĩnh); pilot preview riêng hoặc chạy local. Không cần backend/Firebase/Supabase/OAuth, không analytics, không quảng cáo, không gọi Gemini runtime. Xuất repo/ZIP về sau để quản lý version; chưa deploy domain.
+
+### Công thức và chấm điểm
+Dùng VND nguyên an toàn; dòng nợ nếu inScope và overdue và balance > 0 (kind trong tax/other/late/fine). `balance=amountVnd-paidVnd`; `debt=sum(eligible balance)`. M: 157m chưa nộp → 101m nợ; thêm nộp 30m GTGT → 71m nợ; chặn số âm, vượt 80m, không tự tính chậm nộp. N: 40m GTGT đã nộp 10m, còn 30m; tổng nợ 46m; gia hạn thuê đất hợp lệ chưa hết hạn → 34m. Không trộn case state. Tất cả giả định như nguồn. Câu 1–4: chỉ 1 điểm khi chọn đúng và tự đối chiếu giải thích đạt; câu 5 chỉ đạt khi đủ hai nhóm rubric; critical error khi sai lựa chọn hoặc thiếu lý do trọng yếu, không bỏ qua để đạt. D0 và D1 ≥4/5 từng lượt độc lập, practice ≥3/4, không lỗi trọng yếu; D7/D30 đo duy trì riêng. Tự chấm lý do không chứng minh khách quan; hiển thị rõ "tự đối chiếu". Không tự chấm bằng keyword/LLM. Lượt assisted lưu riêng, không đạt tiêu chí độc lập.
+
+### Tiến độ và ngày
+Namespace theo chặng 4 `dtlearning:v1:<localProfile>:<courseId>:<lessonId>:<contentVersion>`. Record version, firstStudyLocalDate YYYY-MM-DD (chốt tại bắt đầu học lần đầu sau T0 hoặc bỏ T0), attempts append-only, active draft, cardReview, videoPosition, phase milestones, learningStatus. Date arithmetic theo ngày lịch địa phương (không cộng milliseconds 24h); D0 ngày bắt đầu, D1/7/30 từ ngày gốc; ghi cả scheduledDate và actualDate khi làm muộn. Không tự đổi mốc vì mở lại; phase skipped/missed không coi pass. Trạng thái: chưa học / đang học / cần ôn / đạt ngưỡng pilot (D0,D1 và practice độc lập, không lỗi trọng yếu). D7/D30 không tự suy ra từ D1. Version content mới có record mới, bản cũ lưu lịch sử. Nhập tiến độ kiểm schema, IDs, version, số hợp lệ và preview xung đột; merge theo attempt ID không nhân đôi, không tự ghi đè lịch sử; reset xác nhận. Nếu quota/localStorage lỗi hiển thị chưa lưu, cho export. Không đồng bộ thiết bị ở V1, không thu PII.
+
+## 6. Ngoài phạm vi V1
+Gia sư AI, chat tự giải thích luật, tự tạo câu hỏi, thi có bảo mật, đăng nhập, đồng bộ đám mây, upload/sửa video, công bố public, xuất bản CMS, tự cập nhật luật, 34 gói còn lại, tính năng thu phí. Các đáp án trong bundle client chỉ phù hợp tự học (không ngăn xem devtools). Không cam kết có video nhúng Drive. Không đưa chức năng chưa làm thành nút giả.
+
+## 7. Điều kiện bàn giao 5B và 5C
+5B nhận bộ chặng 4 nguyên trạng, PRD, UX, test matrix; tạo app pilot thật, seed QLT-002, runtime không AI; báo build/test, hướng dẫn chạy và nguồn code. 5C kiểm thử trên trình duyệt thật desktop, tablet, mobile; test nhập package, reset, refresh, video local, quyền Drive, số liệu, accessibility, lỗi dữ liệu. Chỉ duyệt pilot nội bộ khi tiêu chí bắt buộc pass; kiểm duyệt luật và lời thoại là điều kiện riêng trước xuất bản. Không tuyên bố đã kiểm nghiệm học tập cho đến khi có dữ liệu người học D0/D1/D7/D30.
+
+## 8. Nguồn và quyết định
+Chặng 4: https://drive.google.com/drive/folders/1gtJqFIezVBd27tgT1hd60ae2-W_xx9Jw (schema, catalog, validator, chuẩn V1). QLT-002: https://drive.google.com/drive/folders/1qfofPvTEjgiIdRtKBqdT_L7EQ0WNYv28 (lesson.json, nguồn, video R01, QA). Chặng 3: https://drive.google.com/drive/folders/1JPNAujQ1c_MwIT__DQVfiLKSp1Z_fOT3 (phiếu đo và QA). Thiết kế mới ở chặng 5A: routes, nav, local data strategy, UX, tiêu chí nghiệm thu; chưa phải quyết định triển khai production. Không chỉnh gói V1 hay sửa bài luật ở chặng này.
+
+===== END FILE 01_PRD_Dieu_Tam_Learning_V1.md =====
+
+
+===== BEGIN FILE 02_UX_UI_Design_V1.md =====
+# Diệu Tâm Learning — UX/UI V1
+Thiết kế 5A | Đề xuất, không phải app đã chạy
+
+## 1. Định hướng thiết kế
+Học viện hiện đại, trẻ trung nhưng chuyên nghiệp; nền sáng, nhiều khoảng thở, typography tiếng Việt rõ ràng. Ưu tiên nội dung hơn trang trí. Giao diện như một bàn học, không như CMS hoặc dashboard kinh doanh. Không tạo điểm, huy hiệu hoặc thành tích giả. Không tự tạo logo mới, sử dụng chữ Diệu Tâm Academy cho tới khi có logo chính thức. Màu chức năng đi cùng chữ/icon, không dựa màu đơn độc.
+
+| Token | Giá trị | Công dụng |
+|---|---|---|
+| Ink | #183153 | Tiêu đề, nội dung chính |
+| Blue | #235EAA | Hành động, liên kết, sơ đồ |
+| Green | #176B4C | Đủ điều kiện, đúng, hoàn thành thật |
+| Amber | #875500 | Cần xem lại, cảnh báo |
+| Red | #B32839 | Sai, lỗi trọng yếu |
+| Surface | #FFFFFF | Bề mặt nội dung |
+| Canvas | #F4F7FB | Nền tổng thể |
+| Muted | #52637A | Mô tả phụ |
+| Border | #DDE5EF | Viền, phân cách |
+Font system ưu tiên Be Vietnam Pro nếu có sẵn, fallback Arial/system sans, không phụ thuộc CDN. Body 16–18px, line-height 1.6; heading 28–32px desktop, 23–26px mobile; card radius 14–18, spacing bội 4/8, touch target 44px, focus rõ, độ tương phản WCAG AA mục tiêu. Không auto play, không animation gây mất tập trung, hỗ trợ prefers-reduced-motion.
+
+## 2. Bố cục theo thiết bị
+Desktop ≥1200px: rail 240–260px danh mục, main tối đa 860px, panel mục tiêu/tiến độ 260px khi đủ không gian. 768–1199px: rail thu gọn hoặc drawer; panel phụ xuống dưới, content giữ chiều rộng thoải mái. Mobile <768px: header gọn, bottom nav Trang chủ / Bài học / Ôn tập / Cài đặt, vùng nội dung một cột; tab bài học cuộn ngang có nhãn, mục lục accordion; bảng dài chuyển thành thẻ dòng, không cắt chữ. iPad landscape/portrait đều dùng được. Sticky nav không che focus hoặc nút submit; safe-area. Tab có aria-selected và điều khiển bàn phím; video 16:9, có nút full screen theo browser.
+
+## 3. Màn hình chính
+**Trang chủ:** tiêu đề "Học để hiểu, hiểu để làm"; CTA "Bắt đầu QLT-002" hoặc "Tiếp tục" khi có progress; môn QLT108 35 bài, chỉ 1 khả dụng; banner pilot; ôn đến hạn theo dữ liệu, khi chưa học hiện "Chưa có lịch ôn". Không phần trăm giả. Danh mục lọc phần A–F, tìm theo title/id/scope; 006/011 ghi "Đã có bài giảng, chưa đóng gói", planned ghi "Đang chuẩn bị". Không nút mở bài chưa có dữ liệu.
+
+**Workspace bài học:** breadcrumb Luật Quản lý thuế > Phần A > QLT-002, title, Điều 4 khoản 1–4, ngày đối chiếu, pilot banner và nút mở căn cứ. Nội dung mặc định là trang Tổng quan dẫn vào học (không phải mục thứ 11), hiển thị vấn đề thực tế và mục tiêu từ s01/s02. Khi chọn Bài giảng, render 10 phần s01–s10 theo thứ tự, collapse được; người học chủ động đánh dấu đã đọc, không đồng nghĩa đạt. Trong bài có 9 tab: Bài giảng, Video, Sơ đồ, Ví dụ, Flashcard, Trắc nghiệm, Thực hành, Ôn tập, Tra cứu. Right panel “Học tiếp” có tiến độ thực, checklist hoạt động, lịch và nguồn. Không hiện đáp án/rubric trong attempt đang làm.
+
+**Video:** thẻ player + badge "Chỉ kiểm hình ảnh • chưa duyệt lời thoại" ngay cạnh. Mở Drive hoặc chọn file MP4 (local); khi fail hiện hướng dẫn, không đổi quyền chia sẻ. Gợi ý xem rồi đóng video tự nhắc ba cửa, không tự xác nhận video hoàn thành. Có link biên bản QA. Không giả transcript.
+
+**Sơ đồ:** ba card xếp dọc với nhánh có/không, giữ từ ngữ từ diagram.steps; dùng số 01/02/03, xanh đi tiếp, đỏ/amber loại; chú thích mô hình học tập. Mỗi card có nút căn cứ khi không làm bài test.
+
+**Ví dụ M:** 6 dòng và lý do, thẻ tổng 157 / nợ 101 triệu; slider/number input đồng bộ số nộp 0–80 triệu, đơn vị hiển thị; reset 30 triệu theo biến thể, 71 triệu. Giả định giữ nguyên. Trên mobile mỗi dòng hiện loại khoản, tiền, phạm vi/hạn, nợ tính. Không ký hiệu M khó hiểu.
+
+**Flashcard:** một câu, bấm lật hoặc Enter, sau lật hiện Nhớ/Chưa nhớ, nút tiếp, tiến trình thật x/3. Không tự lật khi focus. Cơ chế ưu tiên chưa nhớ (deterministic), không AI.
+
+**Quiz:** mở phiên riêng, chỉ câu hỏi, giải thích, tiến trình x/5, nút thoát xác nhận. Không hiển thị bài giảng, video, đáp án, nguồn answers, sơ đồ, case khi active; không leak qua nav/back/deep link. Nộp xong hiển thị đáp án, căn cứ, rubric và checkbox tự đối chiếu từng lý do; chỉ sau khi xác nhận mới tính điểm. Hiển thị “tự chấm phần giải thích”, lỗi trọng yếu và trạng thái assisted, cho làm lại lượt mới.
+
+**Thực hành N:** đọc dữ kiện, chọn các dòng tính nợ, nhập số tiền, lý do loại, giải thích 3 cửa và biến thể gia hạn. Không tiết lộ 46/34 trước nộp. Sau nộp, đối chiếu chính xác số/row ID, rubric 4 mục và tự chấm giải thích; báo chưa đạt nếu lỗi trọng yếu; không bắt buộc kết quả của biến thể trước khi người học hoàn thành dữ kiện gốc, nhưng phải nộp cả hai để tính đủ điểm. Dùng giao diện tương tự quiz.
+
+**Ôn tập:** timeline T0/D0/D1/D7/D30, mỗi mốc hiển thị ngày dự kiến, ngày làm thật, điểm/tự chấm, trạng thái; trạng thái chưa đủ dữ liệu không coi đã đạt. Mở phiên đến hạn, không thay đổi ngày gốc. Lịch sử có lượt assisted.
+
+**Tra cứu:** drawer/route hiển thị nội dung snapshot theo source, locator, kind; phân biệt nguyên văn/diễn giải/minh họa/sư phạm. Không render nguồn đáp án mặc định; chỉ mở trong học/feedback. Nút nguồn gốc Drive mở tab mới. Không copy nội dung pháp lý sang component.
+
+**Cài đặt:** hồ sơ local mặc định không PII; nhập lesson JSON có preview metadata và lỗi; xuất/nhập tiến độ có cảnh báo dữ liệu và version; reset phải xác nhận. Không thêm nút đăng nhập giả, không public.
+
+## 4. Trạng thái UI bắt buộc
+Loading (skeleton ngắn), empty (chưa học/chưa có gói), invalid package (lỗi path và giữ bản cũ), unsupported renderer (ghi rõ), video missing/permission denied (mở Drive/chọn local), localStorage blocked/quota (chưa lưu + export), import conflict (preview + quyết định), attempt resumed/assisted, legal needs_update (cảnh báo và ngừng công bố), publication blocked (không nút publish). Dùng text mô tả lỗi, không chỉ màu. Không tự động đánh dấu xem link Drive là hoàn thành video. Với dữ liệu mới không tương thích, không giả vờ có đủ chức năng.
+
+## 5. Prototype thiết kế
+File 03_Wireframe_Prototype.html: trình bày 3 màn hình đại diện và navigation mẫu, trích QLT-002 thật từ JSON; chỉ mô phỏng layout/điều hướng, không chấm điểm, lưu tiến độ, phát video hoặc nhập bài. Dùng để duyệt UI trước 5B. Đáp án ví dụ M hiển thị ở chế độ học; màn hình tự kiểm chỉ có câu hỏi, không làm bài thật trong prototype. Trạng thái pilot hiển thị rõ. Các điều chỉnh màu, tên menu, CTA là đề xuất UX mới, chưa thay đổi nội dung luật.
+
+===== END FILE 02_UX_UI_Design_V1.md =====
+
+
+===== BEGIN FILE 04_Acceptance_Test_Matrix.md =====
+# Tiêu chí nghiệm thu — Diệu Tâm Learning V1
+Chặng 5A. Tất cả test runtime dưới đây là kế hoạch, chưa chạy trên app. P0 = bắt buộc; P1 = quan trọng, ghi rõ nếu hoãn. Kết quả 5C phải đính kèm bằng chứng (test log, ảnh hoặc thao tác tái hiện). Không coi mockup là pass.
+
+| ID | Mức | Thao tác | Kỳ vọng |
+|---|---|---|---|
+| DAT01 | P0 | Load catalog gốc | 35 bài, thứ tự A–F; 1 pilot, 2 draft, 32 planned. |
+| DAT02 | P0 | Mở 002 khi 001 planned | 002 mở được; bài planned/draft không có bài giảng giả. |
+| DAT03 | P0 | Load lesson gốc | 10 phần s01–s10, 3 nguồn, 12 refs, 5 quiz, 3 flashcard, 2 case, 3 bước diagram. |
+| DAT04 | P0 | Xóa trường bắt buộc, ref sai, duplicate IDs, paid > amount, hash sai, expected debt sai | Reject với lỗi rõ; giữ gói hợp lệ trước. |
+| DAT05 | P0 | Nhập fixture hợp lệ khác ID (chỉ fixture kỹ thuật, không dùng làm học liệu thật) | Renderer đọc cấu trúc từ data; không sửa component, không show fixture cho người học thật. |
+| DAT06 | P0 | schema/renderer không hỗ trợ; Markdown chứa script, link javascript: | Không thực thi; thông báo không hỗ trợ hoặc sanitize. |
+| LAW01 | P0 | Mở 002 và video | Hiện internal pilot, legal chưa chuyên gia, publication blocked, visual_review_only + transcript missing; không tự approve. |
+| LAW02 | P0 | Mở nguồn qua refs | Locator, kind, source đúng; paraphrase không gọi nguyên văn; nguồn answers bị khóa trong attempt. |
+| VID01 | P0 | Chọn video MP4 local | Phát được nếu codec/browser hỗ trợ; seek, pause; lưu position; revoke object URL khi đổi; không gửi file ra mạng. |
+| VID02 | P0 | Drive không có quyền/nhúng lỗi | Fallback mở URL Drive; không đổi quyền, không lộ token, không fake completion. |
+| M01 | P0 | M mặc định 0 nộp thêm | Tổng 157m, nợ 101m, TNDN 50m chưa hết hạn, phạt 6m ngoài phạm vi, phạt 4m đủ điều kiện. |
+| M02 | P0 | Nộp 30m/80m | Nợ 71m/21m; còn chưa thanh toán 127m/77m; giữ giả định. |
+| M03 | P0 | Nhập -1, >80m, không phải số | Chặn và báo lỗi; không phát sinh số âm hoặc NaN; VND nguyên. |
+| N01 | P0 | N chọn GTGT/thuê đất/chậm nộp/phạt QLT, ghi số và lý do | 46m (GTGT còn 30m); loại 20m TNDN và 5m phạt khác đúng lý do. |
+| N02 | P0 | Biến thể thuê đất gia hạn hợp lệ | 34m, không tự tính phát sinh mới. |
+| N03 | P0 | Chọn sai dòng nhưng gõ đúng tổng, thiếu lý do | Không tự cho đủ điểm; rubric 4 mục, tự đối chiếu giải thích. |
+| Q01 | P0 | 4 câu chọn đúng b,b,a,b + câu mở đủ hai nhóm, giải thích đạt | 5/5, không lỗi trọng yếu; chỉ ghi đạt phase sau tự chấm. |
+| Q02 | P0 | Chọn đúng nhưng lý do sai/thiếu; sai câu critical dù tổng ≥4 | Không tự cho điểm lý do; không đạt nếu lỗi trọng yếu. |
+| Q03 | P0 | Xáo option, làm lại | Chấm theo option ID; ghi lượt mới, không đè lịch sử. |
+| Q04 | P0 | Trong attempt đổi tab/back/deep link/refresh/mở source answers | Không hiện đáp án/nội dung trợ giúp trong app; active draft phục hồi. Thoát xác nhận và ghi assisted. |
+| Q05 | P0 | Nộp rồi tự đối chiếu | Feedback, nguồn và rubric chỉ hiện sau nộp; assisted không tính pass độc lập. |
+| FC01 | P1 | Lật và đánh giá ba thẻ | Mặt sau chỉ xuất hiện sau thao tác; chưa nhớ ưu tiên; lưu rating. |
+| REV01 | P0 | T0 bỏ qua hoặc nộp; bắt đầu ngày X, refresh | Giữ firstStudyLocalDate; D0/X, D1/X+1, D7/X+7, D30/X+30; T0 skipped không tự cho điểm. |
+| REV02 | P0 | Ngày muộn, qua cuối tháng/năm, đổi múi giờ | Ngày lịch đúng; không reset mốc, actualDate riêng; quá hạn hiện cần ôn. |
+| REV03 | P0 | D0/D1 ≥4 và practice ≥3 nhưng critical/assisted | Không đạt; nếu lượt độc lập đủ điều kiện mới hiện đạt ngưỡng pilot, D7/D30 riêng. |
+| PRO01 | P0 | Reload, mở 2 bài hoặc content version mới | Lưu namespace đúng; không trộn attempt, giữ bản cũ; trạng thái không dựa xem video. |
+| PRO02 | P0 | Export/import cùng dữ liệu, bản lỗi, xung đột | Không trùng attempt ID; preview; bản lỗi không phá dữ liệu; reset có xác nhận. |
+| PRO03 | P1 | localStorage quota/disabled | Thông báo chưa lưu, có thể export, không claim success. |
+| UI01 | P0 | Viewport 360, 390, 768, 1024, 1440 | Không tràn ngang ngoài vùng scroll có chủ ý; chữ không cắt; mobile dùng một cột, touch target đủ. |
+| UI02 | P0 | Tab/Enter, focus, zoom 200%, màu | Điều khiển được bằng keyboard, focus rõ, không chỉ dùng màu, text dễ đọc, no autoplay. |
+| SEC01 | P0 | Network trong luồng học | Không gọi Gemini/AI, không gửi PII, không token/API key trong client, không upload MP4. |
+| SEC02 | P0 | Kiểm môi trường preview | Không public deploy nội dung blocked, không auth giả, không publish. |
+| BUILD01 | P0 | Chạy build và tests | Không lỗi build/typecheck; module domain có unit test, smoke test UI trên app thật. |
+
+## Biên bản đánh giá học thật (không thay bằng test phần mềm)
+Dùng phiếu chặng 3, ghi T0, D0, D1, D7, D30, giải thích lý do, lỗi trọng yếu, điểm thực hành, số lần trợ giúp, cảm nhận về video. Ngưỡng là đề xuất pilot không phải điểm thi; D7/D30 chưa có thì ghi chưa đo. Chưa duyệt lời thuyết minh video và chuyên gia pháp lý → tiếp tục nội bộ. Không sử dụng trạng thái QA hình ảnh như duyệt chuyên môn toàn bộ.
+
+===== END FILE 04_Acceptance_Test_Matrix.md =====
+
+
+===== BEGIN FILE course.catalog.json =====
+{
+  "schemaVersion": "1.0.0",
+  "courseId": "QLT108",
+  "title": "Luật Quản lý thuế 108",
+  "catalogVersion": "1.0.0",
+  "lessons": [
+    {
+      "id": "QLT-001",
+      "title": "Luật quản lý thuế quản lý ai, quản lý gì?",
+      "scope": "Điều 1–3",
+      "module": "A",
+      "order": 1,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-002",
+      "title": "Thuế, khoản thu khác và tiền thuế nợ",
+      "scope": "Điều 4 k.1–4",
+      "module": "A",
+      "order": 2,
+      "availability": "pilot_package",
+      "packagePath": "QLT-002/lesson.json"
+    },
+    {
+      "id": "QLT-003",
+      "title": "Trụ sở, mã số thuế, kỳ tính thuế và hồ sơ",
+      "scope": "Điều 4 k.6–9",
+      "module": "A",
+      "order": 3,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-004",
+      "title": "Dữ liệu thuế và thông tin người nộp thuế",
+      "scope": "Điều 4 k.5,15–16",
+      "module": "A",
+      "order": 4,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-005",
+      "title": "Hoàn thành nghĩa vụ, cưỡng chế và bất khả kháng",
+      "scope": "Điều 4 k.10,14,21",
+      "module": "A",
+      "order": 5,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-006",
+      "title": "Rủi ro thuế và quản lý tuân thủ",
+      "scope": "Điều 4 k.11–13",
+      "module": "A",
+      "order": 6,
+      "availability": "draft_source_only",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-007",
+      "title": "Quan hệ liên kết và giao dịch độc lập",
+      "scope": "Điều 4 k.17–20",
+      "module": "A",
+      "order": 7,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-008",
+      "title": "Bản đồ vòng đời nghĩa vụ thuế",
+      "scope": "Điều 5 k.1,2a,3",
+      "module": "A",
+      "order": 8,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-009",
+      "title": "Hỗ trợ, rủi ro, thông tin và hóa đơn",
+      "scope": "Điều 5 k.2b,c,d",
+      "module": "A",
+      "order": 9,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-010",
+      "title": "Kiểm tra, xử lý và hợp tác quốc tế",
+      "scope": "Điều 5 k.2đ,e",
+      "module": "A",
+      "order": 10,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-011",
+      "title": "Nguyên tắc quản lý thuế: nhìn bản chất giao dịch",
+      "scope": "Điều 6",
+      "module": "A",
+      "order": 11,
+      "availability": "draft_source_only",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-012",
+      "title": "Bảo mật, hành vi bị cấm và lực lượng quản lý thuế",
+      "scope": "Điều 7–9",
+      "module": "A",
+      "order": 12,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-013",
+      "title": "Đăng ký thuế và mã số thuế",
+      "scope": "Điều 10–11",
+      "module": "B",
+      "order": 13,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-014",
+      "title": "Khai, tính và khấu trừ thuế",
+      "scope": "Điều 12",
+      "module": "B",
+      "order": 14,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-015",
+      "title": "Thuế của hộ và cá nhân kinh doanh",
+      "scope": "Điều 13",
+      "module": "B",
+      "order": 15,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-016",
+      "title": "Nộp thuế, gia hạn và chậm nộp",
+      "scope": "Điều 14,16",
+      "module": "B",
+      "order": 16,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-017",
+      "title": "Nộp thừa và hoàn thuế",
+      "scope": "Điều 15,18",
+      "module": "B",
+      "order": 17,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-018",
+      "title": "Hoàn thành nghĩa vụ nộp thuế",
+      "scope": "Điều 17",
+      "module": "B",
+      "order": 18,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-019",
+      "title": "Miễn, giảm, không thu và không chịu thuế",
+      "scope": "Điều 19",
+      "module": "B",
+      "order": 19,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-020",
+      "title": "Khoanh nợ và xóa nợ",
+      "scope": "Điều 20–21",
+      "module": "B",
+      "order": 20,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-021",
+      "title": "Hóa đơn điện tử và chứng từ điện tử",
+      "scope": "Điều 26–27",
+      "module": "C",
+      "order": 21,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-022",
+      "title": "Quản lý rủi ro và tuân thủ trong thực tế",
+      "scope": "Điều 32–34",
+      "module": "C",
+      "order": 22,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-023",
+      "title": "Hệ thống thông tin và sự cố công nghệ",
+      "scope": "Điều 35–36",
+      "module": "C",
+      "order": 23,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-024",
+      "title": "Kiểm tra thuế và dấu hiệu trốn thuế",
+      "scope": "Điều 22–23",
+      "module": "D",
+      "order": 24,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-025",
+      "title": "Ấn định thuế và ấn định hàng xuất nhập khẩu",
+      "scope": "Điều 24–25",
+      "module": "D",
+      "order": 25,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-026",
+      "title": "Quyền và nghĩa vụ người nộp thuế",
+      "scope": "Điều 37",
+      "module": "D",
+      "order": 26,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-027",
+      "title": "Ai chịu trách nhiệm trong quản lý thuế?",
+      "scope": "Điều 38–40",
+      "module": "D",
+      "order": 27,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-028",
+      "title": "Nguyên tắc xử phạt và nhận diện vi phạm",
+      "scope": "Điều 44–45",
+      "module": "E",
+      "order": 28,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-029",
+      "title": "Vi phạm của bên liên quan và thẩm quyền xử phạt",
+      "scope": "Điều 46–47",
+      "module": "E",
+      "order": 29,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-030",
+      "title": "Cưỡng chế thi hành quyết định hành chính",
+      "scope": "Điều 48–50",
+      "module": "E",
+      "order": 30,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-031",
+      "title": "Khiếu nại, tố cáo, tranh chấp và khởi kiện",
+      "scope": "Điều 41–43",
+      "module": "E",
+      "order": 31,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-032",
+      "title": "Hợp tác quốc tế và nghĩa vụ xuyên biên giới",
+      "scope": "Điều 28–30",
+      "module": "F",
+      "order": 32,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-033",
+      "title": "MAP và APA: hai cơ chế khác nhau",
+      "scope": "Điều 31",
+      "module": "F",
+      "order": 33,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-034",
+      "title": "Điều 70a được bổ sung vào Luật Kế toán",
+      "scope": "Điều 51",
+      "module": "F",
+      "order": 34,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-035",
+      "title": "Hiệu lực và chuyển tiếp: chọn đúng luật theo thời điểm",
+      "scope": "Điều 52–53",
+      "module": "F",
+      "order": 35,
+      "availability": "planned",
+      "packagePath": null
+    }
+  ]
+}
+
+===== END FILE course.catalog.json =====
+
+
+===== BEGIN FILE lesson.schema.json =====
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "enum": [
+        "1.0.0",
+        "1.1.0"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "courseId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "module": {
+      "type": "string",
+      "minLength": 1
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "contentVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "packageVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "language": {
+      "const": "vi-VN"
+    },
+    "legalAsOf": {
+      "type": "string",
+      "format": "date"
+    },
+    "status": {
+      "type": "object",
+      "properties": {
+        "legal": {
+          "enum": [
+            "unchecked",
+            "source_checked_not_expert_approved",
+            "expert_approved",
+            "needs_update"
+          ]
+        },
+        "learning": {
+          "enum": [
+            "internal_pilot",
+            "approved_internal",
+            "retired"
+          ]
+        },
+        "publication": {
+          "enum": [
+            "blocked",
+            "approved",
+            "published"
+          ]
+        }
+      },
+      "required": [
+        "legal",
+        "learning",
+        "publication"
+      ],
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "relatedIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "introMarkdown": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      },
+      "minItems": 1
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reference"
+      },
+      "minItems": 1
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/section"
+      },
+      "minItems": 10,
+      "maxItems": 10
+    },
+    "video": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/video"
+        },
+        {
+          "$ref": "#/$defs/youtubeVideo"
+        }
+      ]
+    },
+    "diagram": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/diagram"
+        }
+      ]
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/case"
+      },
+      "minItems": 0
+    },
+    "quiz": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/quiz"
+      },
+      "minItems": 1
+    },
+    "flashcards": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/flashcard"
+      },
+      "minItems": 0
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "intervalDays": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "passScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maxScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "requireExplanation": {
+          "type": "boolean"
+        },
+        "blockOnCriticalError": {
+          "type": "boolean"
+        },
+        "practiceMax": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "practicePass": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "practiceRubric": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "intervalDays",
+        "passScore",
+        "maxScore",
+        "requireExplanation",
+        "blockOnCriticalError",
+        "practiceMax",
+        "practicePass",
+        "practiceRubric"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "courseId",
+    "title",
+    "module",
+    "order",
+    "contentVersion",
+    "packageVersion",
+    "language",
+    "legalAsOf",
+    "status",
+    "scope",
+    "relatedIds",
+    "introMarkdown",
+    "sources",
+    "references",
+    "sections",
+    "video",
+    "diagram",
+    "cases",
+    "quiz",
+    "flashcards",
+    "review"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Diệu Tâm Learning — Lesson package V1.1 (pilot; legacy Drive + YouTube)",
+  "$defs": {
+    "source": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url",
+        "sha256",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "reference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "verbatim",
+            "paraphrase",
+            "illustration",
+            "pedagogy"
+          ]
+        },
+        "sourceId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        }
+      },
+      "required": [
+        "id",
+        "locator",
+        "kind",
+        "sourceId"
+      ],
+      "additionalProperties": false
+    },
+    "section": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^s(0[1-9]|10)$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "markdown": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "markdown",
+        "refs"
+      ],
+      "additionalProperties": false
+    },
+    "row": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "tax",
+            "other",
+            "late",
+            "fine"
+          ]
+        },
+        "amountVnd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "paidVnd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "inScope": {
+          "type": "boolean"
+        },
+        "overdue": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "amountVnd",
+        "paidVnd",
+        "inScope",
+        "overdue"
+      ],
+      "additionalProperties": false
+    },
+    "variant": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "kind": {
+          "enum": [
+            "additional_payment",
+            "valid_extension_not_due"
+          ]
+        },
+        "rowId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "valueVnd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expectedDebtVnd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "rowId",
+        "valueVnd",
+        "expectedDebtVnd"
+      ],
+      "additionalProperties": false
+    },
+    "case": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "mode": {
+          "enum": [
+            "worked_example",
+            "practice"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sectionId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "assumptions": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          },
+          "minItems": 1
+        },
+        "expectedDebtVnd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "variant": {
+          "$ref": "#/$defs/variant"
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "mode",
+        "title",
+        "sectionId",
+        "assumptions",
+        "rows",
+        "expectedDebtVnd",
+        "variant",
+        "refs"
+      ],
+      "additionalProperties": false
+    },
+    "option": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "quiz": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "type": {
+              "const": "single_choice"
+            },
+            "prompt": {
+              "type": "string",
+              "minLength": 1
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/option"
+              },
+              "minItems": 2
+            },
+            "correctOptionId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "refs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "critical": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "prompt",
+            "options",
+            "correctOptionId",
+            "explanation",
+            "refs",
+            "critical"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "type": {
+              "const": "self_check"
+            },
+            "prompt": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rubric": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "refs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "critical": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "prompt",
+            "rubric",
+            "explanation",
+            "refs",
+            "critical"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "flashcard": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "front": {
+          "type": "string",
+          "minLength": 1
+        },
+        "back": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "front",
+        "back",
+        "refs"
+      ],
+      "additionalProperties": false
+    },
+    "step": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "yes": {
+          "type": "string",
+          "minLength": 1
+        },
+        "no": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "question",
+        "yes",
+        "no"
+      ],
+      "additionalProperties": false
+    },
+    "diagram": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "const": "decision_sequence"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          },
+          "minItems": 1
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "title",
+        "kind",
+        "steps",
+        "note",
+        "refs"
+      ],
+      "additionalProperties": false
+    },
+    "video": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "driveFileId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "durationSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "enum": [
+            "unreviewed",
+            "visual_review_only",
+            "approved_internal",
+            "approved_public"
+          ]
+        },
+        "transcriptStatus": {
+          "enum": [
+            "missing",
+            "available_unreviewed",
+            "reviewed"
+          ]
+        },
+        "qaUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "driveFileId",
+        "url",
+        "durationSeconds",
+        "bytes",
+        "sha256",
+        "status",
+        "transcriptStatus",
+        "qaUrl",
+        "caption"
+      ],
+      "additionalProperties": false
+    },
+    "youtubeVideo": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "unreviewed",
+            "visual_review_only",
+            "approved_internal",
+            "approved_public"
+          ]
+        },
+        "transcriptStatus": {
+          "enum": [
+            "missing",
+            "available_unreviewed",
+            "reviewed"
+          ]
+        },
+        "qaUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "const": "youtube"
+        },
+        "videoId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{11}$"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://www\\.youtube\\.com/watch\\?v=[A-Za-z0-9_-]{11}$",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status",
+        "transcriptStatus",
+        "qaUrl",
+        "caption",
+        "provider",
+        "videoId",
+        "url"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "schemaVersion": {
+            "const": "1.0.0"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "video": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/video"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
+
+===== END FILE lesson.schema.json =====
+
+
+===== BEGIN FILE QLT-002/lesson.json =====
+{
+  "schemaVersion": "1.1.0",
+  "id": "QLT-002",
+  "courseId": "QLT108",
+  "title": "Thuế, khoản thu khác và tiền thuế nợ",
+  "module": "A",
+  "order": 2,
+  "contentVersion": "1.0.0",
+  "packageVersion": "1.1.0",
+  "language": "vi-VN",
+  "legalAsOf": "2026-12-01",
+  "status": {
+    "legal": "source_checked_not_expert_approved",
+    "learning": "internal_pilot",
+    "publication": "blocked"
+  },
+  "scope": "Luật 108/2025/QH15, Điều 4 khoản 1–4",
+  "relatedIds": [
+    "QLT-003",
+    "QLT-005",
+    "QLT-016",
+    "QLT-030"
+  ],
+  "introMarkdown": "# QLT-002 — Thuế, khoản thu khác và tiền thuế nợ\n\nDiệu Tâm Academy | V1.0 thử nghiệm nội bộ | Đối chiếu ngày 01/12/2026\n\nNguồn chính: Luật Quản lý thuế 108/2025/QH15 ngày 10/12/2025, hiệu lực chung 01/07/2026 (Điều 52 khoản 1). Bản PDF ký số trong ZIP QH15-20261130T164951Z-1-001.zip. Cổng Chính phủ: https://vanban.chinhphu.vn/?docid=216541&orggroupid=1&pageid=27160\nĐối chiếu bổ sung: VBHN 162/2026/VBHN-LQ-VPQH ngày 29/09/2026: https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/10/162-vbhn-vpqh.signed.pdf . Phần sửa đổi theo Luật 15/2026/QH16 có hiệu lực 01/03/2027, không áp dụng trước mốc này; các khoản Điều 4 và Điều 6 trong bài không thấy thay đổi khi đối chiếu văn bản hợp nhất. Chỉ kiểm phạm vi bài, không xác nhận toàn bộ hệ thống hướng dẫn hiện hành. Tình huống và số liệu là giả định học tập, không tư vấn một hồ sơ thực tế. Chưa được chuyên gia duyệt để công bố.",
+  "sources": [
+    {
+      "id": "lesson",
+      "title": "01_Bai_hoc_goc.md",
+      "url": "https://docs.google.com/document/d/12HyFHgZTTA4hl-LcCU332rK_Ju71Nzjc/edit",
+      "sha256": "f9be5a03d3fae3ad64dc41bf875485f7d6d18273e5dcacd879e7ee58d0d9d87f",
+      "text": "# QLT-002 — Thuế, khoản thu khác và tiền thuế nợ\n\nDiệu Tâm Academy | V1.0 thử nghiệm nội bộ | Đối chiếu ngày 01/12/2026\n\nNguồn chính: Luật Quản lý thuế 108/2025/QH15 ngày 10/12/2025, hiệu lực chung 01/07/2026 (Điều 52 khoản 1). Bản PDF ký số trong ZIP QH15-20261130T164951Z-1-001.zip. Cổng Chính phủ: https://vanban.chinhphu.vn/?docid=216541&orggroupid=1&pageid=27160\nĐối chiếu bổ sung: VBHN 162/2026/VBHN-LQ-VPQH ngày 29/09/2026: https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/10/162-vbhn-vpqh.signed.pdf . Phần sửa đổi theo Luật 15/2026/QH16 có hiệu lực 01/03/2027, không áp dụng trước mốc này; các khoản Điều 4 và Điều 6 trong bài không thấy thay đổi khi đối chiếu văn bản hợp nhất. Chỉ kiểm phạm vi bài, không xác nhận toàn bộ hệ thống hướng dẫn hiện hành. Tình huống và số liệu là giả định học tập, không tư vấn một hồ sơ thực tế. Chưa được chuyên gia duyệt để công bố.\n\n## 01. Vấn đề thực tế\nSáng thứ Hai, kế toán Mai nhận danh sách nghĩa vụ chưa thanh toán của Công ty M: thuế GTGT, thuế TNDN, tiền thuê đất, tiền chậm nộp và tiền phạt. Giám đốc hỏi: “Công ty đang nợ thuế bao nhiêu?” Mai không thể chỉ cộng hết các dòng. Có khoản chưa đến hạn, có khoản không thuộc phạm vi quản lý thuế. Bạn sẽ lọc thế nào?\n\n## 02. Mục tiêu học tập\nSau bài này, tự phân biệt được bốn khoản định nghĩa; xác định khoản nào là tiền thuế nợ dựa vào loại khoản, cơ quan quản lý thu, hạn nộp và số chưa nộp; giải thích được vì sao tổng nghĩa vụ chưa thanh toán có thể khác tổng tiền thuế nợ.\n\n## 03. Căn cứ pháp lý\nĐiều 4 khoản 1–4 (PDF gốc tr. 2); dẫn chiếu điểm b khoản 1 Điều 38 và khoản 6 Điều 39. Hiệu lực chung từ 01/07/2026 (Điều 52 khoản 1). Xem file 02_Nguon_phap_ly.txt để đọc nguyên văn. Giáo trình XLSX “Chi tiết điều 4”, hàng 2–5, và XLSM chuyên sâu Điều 4 cung cấp ví dụ 80/50/15/2/4 triệu; bài này phát triển tình huống từ đó. Không học cách tính tiền chậm nộp hay cưỡng chế ở đây.\n\n## 04. Giải thích dễ hiểu\n**Ba nhóm khoản thu và một trạng thái nợ**\n\n| Nhóm | Hiểu đơn giản | Ví dụ |\n|---|---|---|\n| Thuế (k.1) | Khoản bắt buộc nộp ngân sách theo luật thuế; áp dụng với tổ chức, hộ gia đình, hộ kinh doanh, cá nhân, cá nhân kinh doanh theo luật. | GTGT, TNDN, TNCN |\n| Khoản thu khác do cơ quan quản lý thuế quản lý thu (k.2) | Không phải thuế nhưng thuộc danh mục tại điểm b khoản 1 Điều 38. | Tiền thuê đất thuộc phạm vi đó |\n| Khoản thu khác không do cơ quan quản lý thuế quản lý thu (k.3) | Khoản khác do cơ quan/tổ chức được giao thu theo khoản 6 Điều 39. | Tiền xử phạt hành chính do cơ quan khác được giao quản lý thu, theo điểm a khoản 6 Điều 39 |\n| Tiền thuế nợ (k.4) | Thuế, khoản thu khác, tiền chậm nộp, tiền phạt do cơ quan quản lý thuế quản lý thu, chưa nộp ngân sách khi hết hạn theo quy định. | Phần thuế GTGT còn chưa nộp sau hạn |\n\nHai nhóm đầu không phải đều là thuế. Nhóm thứ ba không nằm trong phạm vi tiền thuế nợ theo khoản 4 chỉ vì đã quá hạn. “Tiền thuế nợ” không phải sắc thuế mới mà là tình trạng pháp lý của các khoản đủ điều kiện. Cơ quan quản lý thuế gồm cơ quan thuế và cơ quan hải quan (Điều 2 khoản 2).\n\n**Bộ lọc 3 cửa:** (1) khoản thuộc bốn loại tại khoản 4 và do cơ quan quản lý thuế quản lý thu? (2) đã hết thời hạn nộp theo quy định, kể cả thời hạn gia hạn hợp lệ nếu có? (3) còn bao nhiêu chưa nộp ngân sách? Chỉ cộng phần chưa nộp của các dòng qua cả ba cửa (k.4; liên hệ Điều 14). Không suy hạn nộp từ tên kỳ tính thuế.\n\n## 05. Sơ đồ tư duy\n```text\nNghĩa vụ với ngân sách\n├─ Thuế (k.1)\n├─ Khoản thu khác do CQ quản lý thuế quản lý thu (k.2)\n└─ Khoản thu khác ngoài phạm vi trên (k.3) → không cộng vào tiền thuế nợ theo k.4\nThuế / khoản thu khác / chậm nộp / phạt thuộc phạm vi quản lý thu\n    → Đã hết hạn? → Còn chưa nộp? → CỘNG PHẦN CÒN THIẾU\n```\nSơ đồ tư duy, không phải quy trình hành chính. Chậm nộp và phạt là hai loại riêng trong bộ lọc khoản 4, không phải hai sắc thuế.\n\n## 06. Ví dụ minh họa\nTại thời điểm rà soát giả định 01/12/2026, tất cả số dưới đây là số còn chưa nộp; không có gia hạn và không có điều chỉnh khác. Đơn vị: triệu đồng.\n\n| Khoản | Số tiền | Hạn theo dữ kiện | Cơ quan quản lý thu | Tính vào nợ? |\n|---|---:|---|---|---|\n| GTGT | 80 | Đã hết | Cơ quan quản lý thuế | 80 |\n| TNDN | 50 | Chưa hết | Cơ quan quản lý thuế | 0 |\n| Thuê đất | 15 | Đã hết | Cơ quan quản lý thuế | 15 |\n| Tiền chậm nộp | 2 | Đã hết | Cơ quan quản lý thuế | 2 |\n| Tiền phạt quản lý thuế | 4 | Đã hết | Cơ quan quản lý thuế | 4 |\n| Phạt hành chính ngoài phạm vi quản lý thuế | 6 | Đã hết | Cơ quan khác được giao quản lý thu | 0 |\n\nTổng các dòng chưa thanh toán: 157 triệu. Tiền thuế nợ theo khoản 4: 80 + 15 + 2 + 4 = **101 triệu**. Loại 50 triệu vì chưa hết hạn; loại 6 triệu vì ngoài phạm vi quản lý thu. Nếu đã nộp 30 triệu trong 80 triệu GTGT, phần GTGT còn 50 và tổng nợ còn 71 triệu, giả định mọi dữ kiện khác giữ nguyên. Đây là phép phân loại, không tính phát sinh chậm nộp mới.\n\n## 07. Bẫy kiến thức\n- “Tất cả khoản nộp ngân sách là thuế” — sai, khoản 1–3 phân biệt theo căn cứ và cơ quan quản lý thu.\n- “Cứ chưa nộp là nợ” — sai, phải hết thời hạn theo quy định (k.4).\n- “Nợ thuế chỉ gồm thuế gốc” — sai, k.4 còn có khoản thu khác, chậm nộp, phạt đủ điều kiện.\n- “Có nợ là bị cưỡng chế ngay” — không suy ra từ định nghĩa; điều kiện/thẩm quyền học ở QLT-030.\n- “Mọi tiền phạt hành chính đều tính vào tiền thuế nợ” — sai; kiểm tra cơ quan quản lý thu và căn cứ.\n\n## 08. Bài tập tình huống\nCông ty N có GTGT 40 triệu đã hết hạn, mới nộp 10; TNDN 20 triệu chưa hết hạn; thuê đất 12 triệu đã hết hạn, chưa nộp; chậm nộp 1 triệu và phạt quản lý thuế 3 triệu đều đã hết hạn, chưa nộp; phạt hành chính do cơ quan khác quản lý thu 5 triệu đã hết hạn. Các khoản đầu thuộc cơ quan quản lý thuế. Hãy tính tiền thuế nợ, nêu rõ hai dòng bị loại. Biến thể: tiền thuê đất được gia hạn hợp lệ, hạn mới chưa hết; tính lại (giữ các dữ kiện khác, không tính phát sinh mới). Đừng mở đáp án vội.\n\n## 09. Tự kiểm tra\n1. Thuê đất thuộc phạm vi Điều 38 khoản 1 điểm b là: A. thuế; B. khoản thu khác; C. tiền chậm nộp.\n2. Thuế phải nộp 30 triệu, chưa nộp, chưa hết hạn: A. nợ 30; B. chưa là tiền thuế nợ theo k.4; C. miễn thuế.\n3. Đã hết hạn, chưa nộp tiền phạt do cơ quan quản lý thuế quản lý thu: A. có thể thuộc tiền thuế nợ; B. luôn nằm ngoài; C. là thuế GTGT.\n4. Phạt hành chính ngoài phạm vi cơ quan quản lý thuế đã hết hạn: A. tự động cộng; B. không cộng theo k.4; C. tự động xóa.\n5. Câu mở: kể bốn loại khoản và ba cửa lọc, không nhìn tài liệu.\nFlashcard: mặt trước “Tiền thuế nợ gồm gì?”; “k.2 khác k.3 thế nào?”; “Chưa hết hạn có tính không?”. Mặt sau ở file đáp án.\n\n## 10. Chốt kiến thức\n**Ba nhóm khoản thu, bốn loại khoản có thể thành nợ, ba cửa lọc.** Thuộc phạm vi quản lý thu + hết hạn + còn chưa nộp mới đưa phần còn thiếu vào tiền thuế nợ. Nhắc lại vào ngày 1, 7 và 30. Bài tiếp theo liên quan: QLT-003, 005, 016, 030.\n"
+    },
+    {
+      "id": "legal",
+      "title": "02_Nguon_phap_ly.txt",
+      "url": "https://drive.google.com/file/d/1KOypeF2zN9zFn3rfbu5227JxvlPXEWUC/view",
+      "sha256": "7c4fe5898e9a3f45e2ca33fd18e2c9b0516d2ac14554d5794427fe3d89e2efeb",
+      "text": "QLT-002 — Nguồn pháp lý\n\nDiệu Tâm Academy | V1.0 thử nghiệm nội bộ | Đối chiếu ngày 01/12/2026\n\nNguồn chính: Luật Quản lý thuế 108/2025/QH15 ngày 10/12/2025, hiệu lực chung 01/07/2026 (Điều 52 khoản 1). Bản PDF ký số trong ZIP QH15-20261130T164951Z-1-001.zip. Cổng Chính phủ: https://vanban.chinhphu.vn/?docid=216541&orggroupid=1&pageid=27160\nĐối chiếu bổ sung: VBHN 162/2026/VBHN-LQ-VPQH ngày 29/09/2026: https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/10/162-vbhn-vpqh.signed.pdf . Phần sửa đổi theo Luật 15/2026/QH16 có hiệu lực 01/03/2027, không áp dụng trước mốc này; các khoản Điều 4 và Điều 6 trong bài không thấy thay đổi khi đối chiếu văn bản hợp nhất. Chỉ kiểm phạm vi bài, không xác nhận toàn bộ hệ thống hướng dẫn hiện hành. Tình huống và số liệu là giả định học tập, không tư vấn một hồ sơ thực tế. Chưa được chuyên gia duyệt để công bố.\n\nTrích nguyên văn phần chính từ PDF gốc đã đọc trực tiếp; bỏ định dạng in nghiêng, xuống dòng theo khoản. Phần bổ trợ được ghi rõ là diễn giải.\n\nĐiều 4. Giải thích từ ngữ (trang in 2, PDF gốc trang 2)\nTrong Luật này, các từ ngữ dưới đây được hiểu như sau:\n1. Thuế là một khoản phải nộp ngân sách nhà nước bắt buộc của tổ chức, hộ gia đình, hộ kinh doanh, cá nhân, cá nhân kinh doanh theo quy định của các luật thuế.\n2. Các khoản thu khác thuộc ngân sách nhà nước do cơ quan quản lý thuế quản lý thu (sau đây gọi là khoản thu khác) là các khoản thu được quy định tại điểm b khoản 1 Điều 38 của Luật này.\n3. Các khoản thu khác thuộc ngân sách nhà nước không do cơ quan quản lý thuế quản lý thu là các khoản thu được quy định tại khoản 6 Điều 39 của Luật này.\n4. Tiền thuế nợ là tiền thuế, khoản thu khác, tiền chậm nộp, tiền phạt do cơ quan quản lý thuế quản lý thu mà người nộp thuế chưa nộp ngân sách nhà nước khi hết thời hạn nộp theo quy định.\n\nDẫn chiếu bổ trợ (diễn giải, không phải trích nguyên văn): Điều 38 khoản 1 điểm b liệt kê các khoản khác do cơ quan quản lý thuế tổ chức quản lý thu, trong đó có tiền thuê đất; Điều 39 khoản 6 điểm a có tiền thu từ xử phạt vi phạm hành chính do cơ quan nhà nước, tổ chức được giao quản lý thu thực hiện. Không đồng nhất mọi khoản phạt hoặc phí với tiền thuế nợ. Đối chiếu VBHN, Điều 38 khoản 1 điểm b và Điều 39 khoản 6; không mở rộng thành hướng dẫn thủ tục thu.\n"
+    },
+    {
+      "id": "answers",
+      "title": "04_Dap_an_va_flashcard.md",
+      "url": "https://docs.google.com/document/d/1K7u3-srEgbFmUeOe_2P11iUu_Te8AxPD/edit",
+      "sha256": "fbbe76b79ed75e3bb00fd0234c7f4677aefc5447ba2f222fdcabefe8804c0cd4",
+      "text": "# QLT-002 — Đáp án tự luyện\n\nChỉ mở sau khi tự trả lời. Mỗi câu 09 được 1 điểm nếu đúng và giải thích được; mục 08 đánh giá theo từng ý. Nếu dưới 4/5 hoặc sai điều kiện/ngoại lệ quan trọng, đọc lại phần 04–07 và làm lại sau một ngày.\n\nBài 08: GTGT còn 30; thuê đất 12; chậm nộp 1; phạt quản lý thuế 3. Tổng 46 triệu. Loại TNDN 20 chưa hết hạn và phạt 5 ngoài phạm vi quản lý thuế. Biến thể: 46 - 12 = 34 triệu. Căn cứ Điều 4 khoản 4; gia hạn hợp lệ phải xét hạn mới, Điều 14. Không tự tính thêm tiền chậm nộp.\nBài 09: 1 B (k.2, Điều 38 k.1 b); 2 B (k.4 chưa hết hạn); 3 A (k.4, đủ phạm vi và thời hạn); 4 B (k.3–4); 5 thuế, khoản thu khác, chậm nộp, phạt; phạm vi quản lý thu, hết hạn, chưa nộp ngân sách.\nFlashcard: (1) bốn loại trên, chỉ phần còn chưa nộp khi hết hạn; (2) khác phạm vi cơ quan quản lý thu và điều dẫn chiếu: Điều 38 k.1 b / Điều 39 k.6; (3) không, nếu thời hạn hợp pháp chưa hết.\n\nÔn ngày 1, 7, 30: che mặt sau, tự nói đáp án, ghi lại điểm sai.\n"
+    }
+  ],
+  "references": [
+    {
+      "id": "law-4-1",
+      "locator": "Điều 4 khoản 1, PDF gốc trang 2",
+      "kind": "verbatim",
+      "sourceId": "legal"
+    },
+    {
+      "id": "law-4-2",
+      "locator": "Điều 4 khoản 2, PDF gốc trang 2",
+      "kind": "verbatim",
+      "sourceId": "legal"
+    },
+    {
+      "id": "law-4-3",
+      "locator": "Điều 4 khoản 3, PDF gốc trang 2",
+      "kind": "verbatim",
+      "sourceId": "legal"
+    },
+    {
+      "id": "law-4-4",
+      "locator": "Điều 4 khoản 4, PDF gốc trang 2",
+      "kind": "verbatim",
+      "sourceId": "legal"
+    },
+    {
+      "id": "law-38",
+      "locator": "Điều 38 khoản 1 điểm b (diễn giải trong nguồn)",
+      "kind": "paraphrase",
+      "sourceId": "legal"
+    },
+    {
+      "id": "law-39",
+      "locator": "Điều 39 khoản 6 điểm a (diễn giải trong nguồn)",
+      "kind": "paraphrase",
+      "sourceId": "legal"
+    },
+    {
+      "id": "lesson-14",
+      "locator": "Mục 04, liên hệ Điều 14; không trích nguyên văn",
+      "kind": "paraphrase",
+      "sourceId": "lesson"
+    },
+    {
+      "id": "lesson-06",
+      "locator": "Mục 06, tình huống Công ty M",
+      "kind": "illustration",
+      "sourceId": "lesson"
+    },
+    {
+      "id": "lesson-08",
+      "locator": "Mục 08, tình huống Công ty N",
+      "kind": "illustration",
+      "sourceId": "lesson"
+    },
+    {
+      "id": "answer-08",
+      "locator": "Đáp án mục 08",
+      "kind": "illustration",
+      "sourceId": "answers"
+    },
+    {
+      "id": "answer-09",
+      "locator": "Đáp án mục 09 và flashcard",
+      "kind": "pedagogy",
+      "sourceId": "answers"
+    },
+    {
+      "id": "lesson-03",
+      "locator": "Mục 03, hiệu lực chung Điều 52 khoản 1",
+      "kind": "paraphrase",
+      "sourceId": "lesson"
+    }
+  ],
+  "sections": [
+    {
+      "id": "s01",
+      "title": "Vấn đề thực tế",
+      "markdown": "Sáng thứ Hai, kế toán Mai nhận danh sách nghĩa vụ chưa thanh toán của Công ty M: thuế GTGT, thuế TNDN, tiền thuê đất, tiền chậm nộp và tiền phạt. Giám đốc hỏi: “Công ty đang nợ thuế bao nhiêu?” Mai không thể chỉ cộng hết các dòng. Có khoản chưa đến hạn, có khoản không thuộc phạm vi quản lý thuế. Bạn sẽ lọc thế nào?",
+      "refs": [
+        "lesson-06"
+      ]
+    },
+    {
+      "id": "s02",
+      "title": "Mục tiêu học tập",
+      "markdown": "Sau bài này, tự phân biệt được bốn khoản định nghĩa; xác định khoản nào là tiền thuế nợ dựa vào loại khoản, cơ quan quản lý thu, hạn nộp và số chưa nộp; giải thích được vì sao tổng nghĩa vụ chưa thanh toán có thể khác tổng tiền thuế nợ.",
+      "refs": [
+        "law-4-1",
+        "law-4-2",
+        "law-4-3",
+        "law-4-4"
+      ]
+    },
+    {
+      "id": "s03",
+      "title": "Căn cứ pháp lý",
+      "markdown": "Điều 4 khoản 1–4 (PDF gốc tr. 2); dẫn chiếu điểm b khoản 1 Điều 38 và khoản 6 Điều 39. Hiệu lực chung từ 01/07/2026 (Điều 52 khoản 1). Xem file 02_Nguon_phap_ly.txt để đọc nguyên văn. Giáo trình XLSX “Chi tiết điều 4”, hàng 2–5, và XLSM chuyên sâu Điều 4 cung cấp ví dụ 80/50/15/2/4 triệu; bài này phát triển tình huống từ đó. Không học cách tính tiền chậm nộp hay cưỡng chế ở đây.",
+      "refs": [
+        "law-4-1",
+        "law-4-2",
+        "law-4-3",
+        "law-4-4",
+        "law-38",
+        "law-39",
+        "lesson-03"
+      ]
+    },
+    {
+      "id": "s04",
+      "title": "Giải thích dễ hiểu",
+      "markdown": "**Ba nhóm khoản thu và một trạng thái nợ**\n\n| Nhóm | Hiểu đơn giản | Ví dụ |\n|---|---|---|\n| Thuế (k.1) | Khoản bắt buộc nộp ngân sách theo luật thuế; áp dụng với tổ chức, hộ gia đình, hộ kinh doanh, cá nhân, cá nhân kinh doanh theo luật. | GTGT, TNDN, TNCN |\n| Khoản thu khác do cơ quan quản lý thuế quản lý thu (k.2) | Không phải thuế nhưng thuộc danh mục tại điểm b khoản 1 Điều 38. | Tiền thuê đất thuộc phạm vi đó |\n| Khoản thu khác không do cơ quan quản lý thuế quản lý thu (k.3) | Khoản khác do cơ quan/tổ chức được giao thu theo khoản 6 Điều 39. | Tiền xử phạt hành chính do cơ quan khác được giao quản lý thu, theo điểm a khoản 6 Điều 39 |\n| Tiền thuế nợ (k.4) | Thuế, khoản thu khác, tiền chậm nộp, tiền phạt do cơ quan quản lý thuế quản lý thu, chưa nộp ngân sách khi hết hạn theo quy định. | Phần thuế GTGT còn chưa nộp sau hạn |\n\nHai nhóm đầu không phải đều là thuế. Nhóm thứ ba không nằm trong phạm vi tiền thuế nợ theo khoản 4 chỉ vì đã quá hạn. “Tiền thuế nợ” không phải sắc thuế mới mà là tình trạng pháp lý của các khoản đủ điều kiện. Cơ quan quản lý thuế gồm cơ quan thuế và cơ quan hải quan (Điều 2 khoản 2).\n\n**Bộ lọc 3 cửa:** (1) khoản thuộc bốn loại tại khoản 4 và do cơ quan quản lý thuế quản lý thu? (2) đã hết thời hạn nộp theo quy định, kể cả thời hạn gia hạn hợp lệ nếu có? (3) còn bao nhiêu chưa nộp ngân sách? Chỉ cộng phần chưa nộp của các dòng qua cả ba cửa (k.4; liên hệ Điều 14). Không suy hạn nộp từ tên kỳ tính thuế.",
+      "refs": [
+        "law-4-1",
+        "law-4-2",
+        "law-4-3",
+        "law-4-4",
+        "law-38",
+        "law-39",
+        "lesson-14"
+      ]
+    },
+    {
+      "id": "s05",
+      "title": "Sơ đồ tư duy",
+      "markdown": "```text\nNghĩa vụ với ngân sách\n├─ Thuế (k.1)\n├─ Khoản thu khác do CQ quản lý thuế quản lý thu (k.2)\n└─ Khoản thu khác ngoài phạm vi trên (k.3) → không cộng vào tiền thuế nợ theo k.4\nThuế / khoản thu khác / chậm nộp / phạt thuộc phạm vi quản lý thu\n    → Đã hết hạn? → Còn chưa nộp? → CỘNG PHẦN CÒN THIẾU\n```\nSơ đồ tư duy, không phải quy trình hành chính. Chậm nộp và phạt là hai loại riêng trong bộ lọc khoản 4, không phải hai sắc thuế.",
+      "refs": [
+        "law-4-4"
+      ]
+    },
+    {
+      "id": "s06",
+      "title": "Ví dụ minh họa",
+      "markdown": "Tại thời điểm rà soát giả định 01/12/2026, tất cả số dưới đây là số còn chưa nộp; không có gia hạn và không có điều chỉnh khác. Đơn vị: triệu đồng.\n\n| Khoản | Số tiền | Hạn theo dữ kiện | Cơ quan quản lý thu | Tính vào nợ? |\n|---|---:|---|---|---|\n| GTGT | 80 | Đã hết | Cơ quan quản lý thuế | 80 |\n| TNDN | 50 | Chưa hết | Cơ quan quản lý thuế | 0 |\n| Thuê đất | 15 | Đã hết | Cơ quan quản lý thuế | 15 |\n| Tiền chậm nộp | 2 | Đã hết | Cơ quan quản lý thuế | 2 |\n| Tiền phạt quản lý thuế | 4 | Đã hết | Cơ quan quản lý thuế | 4 |\n| Phạt hành chính ngoài phạm vi quản lý thuế | 6 | Đã hết | Cơ quan khác được giao quản lý thu | 0 |\n\nTổng các dòng chưa thanh toán: 157 triệu. Tiền thuế nợ theo khoản 4: 80 + 15 + 2 + 4 = **101 triệu**. Loại 50 triệu vì chưa hết hạn; loại 6 triệu vì ngoài phạm vi quản lý thu. Nếu đã nộp 30 triệu trong 80 triệu GTGT, phần GTGT còn 50 và tổng nợ còn 71 triệu, giả định mọi dữ kiện khác giữ nguyên. Đây là phép phân loại, không tính phát sinh chậm nộp mới.",
+      "refs": [
+        "lesson-06",
+        "law-4-4"
+      ]
+    },
+    {
+      "id": "s07",
+      "title": "Bẫy kiến thức",
+      "markdown": "- “Tất cả khoản nộp ngân sách là thuế” — sai, khoản 1–3 phân biệt theo căn cứ và cơ quan quản lý thu.\n- “Cứ chưa nộp là nợ” — sai, phải hết thời hạn theo quy định (k.4).\n- “Nợ thuế chỉ gồm thuế gốc” — sai, k.4 còn có khoản thu khác, chậm nộp, phạt đủ điều kiện.\n- “Có nợ là bị cưỡng chế ngay” — không suy ra từ định nghĩa; điều kiện/thẩm quyền học ở QLT-030.\n- “Mọi tiền phạt hành chính đều tính vào tiền thuế nợ” — sai; kiểm tra cơ quan quản lý thu và căn cứ.",
+      "refs": [
+        "law-4-1",
+        "law-4-2",
+        "law-4-3",
+        "law-4-4"
+      ]
+    },
+    {
+      "id": "s08",
+      "title": "Bài tập tình huống",
+      "markdown": "Công ty N có GTGT 40 triệu đã hết hạn, mới nộp 10; TNDN 20 triệu chưa hết hạn; thuê đất 12 triệu đã hết hạn, chưa nộp; chậm nộp 1 triệu và phạt quản lý thuế 3 triệu đều đã hết hạn, chưa nộp; phạt hành chính do cơ quan khác quản lý thu 5 triệu đã hết hạn. Các khoản đầu thuộc cơ quan quản lý thuế. Hãy tính tiền thuế nợ, nêu rõ hai dòng bị loại. Biến thể: tiền thuê đất được gia hạn hợp lệ, hạn mới chưa hết; tính lại (giữ các dữ kiện khác, không tính phát sinh mới). Đừng mở đáp án vội.",
+      "refs": [
+        "lesson-08",
+        "law-4-4",
+        "lesson-14"
+      ]
+    },
+    {
+      "id": "s09",
+      "title": "Tự kiểm tra",
+      "markdown": "1. Thuê đất thuộc phạm vi Điều 38 khoản 1 điểm b là: A. thuế; B. khoản thu khác; C. tiền chậm nộp.\n2. Thuế phải nộp 30 triệu, chưa nộp, chưa hết hạn: A. nợ 30; B. chưa là tiền thuế nợ theo k.4; C. miễn thuế.\n3. Đã hết hạn, chưa nộp tiền phạt do cơ quan quản lý thuế quản lý thu: A. có thể thuộc tiền thuế nợ; B. luôn nằm ngoài; C. là thuế GTGT.\n4. Phạt hành chính ngoài phạm vi cơ quan quản lý thuế đã hết hạn: A. tự động cộng; B. không cộng theo k.4; C. tự động xóa.\n5. Câu mở: kể bốn loại khoản và ba cửa lọc, không nhìn tài liệu.\nFlashcard: mặt trước “Tiền thuế nợ gồm gì?”; “k.2 khác k.3 thế nào?”; “Chưa hết hạn có tính không?”. Mặt sau ở file đáp án.",
+      "refs": [
+        "answer-09",
+        "law-4-4"
+      ]
+    },
+    {
+      "id": "s10",
+      "title": "Chốt kiến thức",
+      "markdown": "**Ba nhóm khoản thu, bốn loại khoản có thể thành nợ, ba cửa lọc.** Thuộc phạm vi quản lý thu + hết hạn + còn chưa nộp mới đưa phần còn thiếu vào tiền thuế nợ. Nhắc lại vào ngày 1, 7 và 30. Bài tiếp theo liên quan: QLT-003, 005, 016, 030.",
+      "refs": [
+        "law-4-4"
+      ]
+    }
+  ],
+  "video": {
+    "id": "video-r02-youtube",
+    "title": "QLT-002 — Tiền Thuế Nợ",
+    "provider": "youtube",
+    "videoId": "bJ_3ywgxsXA",
+    "url": "https://www.youtube.com/watch?v=bJ_3ywgxsXA",
+    "status": "unreviewed",
+    "transcriptStatus": "missing",
+    "qaUrl": "https://docs.google.com/document/d/1bwqY9ou0mt1uajGXC9X44aqBI5CMOEuO/edit",
+    "caption": "Video YouTube do người dùng cung cấp; QA hình ảnh chỉ áp dụng bản MP4 gốc. Chưa đối chiếu bản YouTube với MP4, chưa duyệt lời thoại; dùng thử nội bộ."
+  },
+  "diagram": {
+    "title": "Bộ lọc ba cửa",
+    "kind": "decision_sequence",
+    "steps": [
+      {
+        "id": "scope",
+        "question": "Đúng loại khoản và thuộc phạm vi quản lý thu?",
+        "yes": "Đi tiếp",
+        "no": "Không tính vào tiền thuế nợ"
+      },
+      {
+        "id": "due",
+        "question": "Đã hết thời hạn nộp hợp pháp, kể cả gia hạn hợp lệ?",
+        "yes": "Đi tiếp",
+        "no": "Chưa tính vào tiền thuế nợ"
+      },
+      {
+        "id": "balance",
+        "question": "Còn chưa nộp ngân sách?",
+        "yes": "Cộng phần còn chưa nộp",
+        "no": "Không còn số nợ"
+      }
+    ],
+    "note": "Mô hình sư phạm, không phải quy trình hành chính.",
+    "refs": [
+      "law-4-4",
+      "lesson-14"
+    ]
+  },
+  "cases": [
+    {
+      "id": "case-m",
+      "mode": "worked_example",
+      "title": "Công ty M: 157 triệu có phải toàn bộ tiền thuế nợ?",
+      "sectionId": "s06",
+      "assumptions": "Giả định ngày 01/12/2026, tất cả số tiền ban đầu còn chưa nộp; không gia hạn, không điều chỉnh, không tính phát sinh mới.",
+      "rows": [
+        {
+          "id": "vat",
+          "label": "Thuế GTGT",
+          "kind": "tax",
+          "amountVnd": 80000000,
+          "paidVnd": 0,
+          "inScope": true,
+          "overdue": true
+        },
+        {
+          "id": "cit",
+          "label": "Thuế TNDN",
+          "kind": "tax",
+          "amountVnd": 50000000,
+          "paidVnd": 0,
+          "inScope": true,
+          "overdue": false
+        },
+        {
+          "id": "land",
+          "label": "Tiền thuê đất",
+          "kind": "other",
+          "amountVnd": 15000000,
+          "paidVnd": 0,
+          "inScope": true,
+          "overdue": true
+        },
+        {
+          "id": "late",
+          "label": "Tiền chậm nộp",
+          "kind": "late",
+          "amountVnd": 2000000,
+          "paidVnd": 0,
+          "inScope": true,
+          "overdue": true
+        },
+        {
+          "id": "fine",
+          "label": "Tiền phạt quản lý thuế",
+          "kind": "fine",
+          "amountVnd": 4000000,
+          "paidVnd": 0,
+          "inScope": true,
+          "overdue": true
+        },
+        {
+          "id": "fine-other",
+          "label": "Phạt hành chính ngoài phạm vi quản lý thuế",
+          "kind": "fine",
+          "amountVnd": 6000000,
+          "paidVnd": 0,
+          "inScope": false,
+          "overdue": true
+        }
+      ],
+      "expectedDebtVnd": 101000000,
+      "variant": {
+        "id": "m-pay30",
+        "kind": "additional_payment",
+        "rowId": "vat",
+        "valueVnd": 30000000,
+        "expectedDebtVnd": 71000000
+      },
+      "refs": [
+        "lesson-06",
+        "law-4-4"
+      ]
+    },
+    {
+      "id": "case-n",
+      "mode": "practice",
+      "title": "Công ty N: tính tiền thuế nợ và lý do loại trừ",
+      "sectionId": "s08",
+      "assumptions": "Theo dữ kiện mục 08, không tính phát sinh mới. Biến thể: thuê đất được gia hạn hợp lệ, hạn mới chưa hết; dữ kiện khác giữ nguyên.",
+      "rows": [
+        {
+          "id": "vat",
+          "label": "Thuế GTGT",
+          "kind": "tax",
+          "amountVnd": 40000000,
+          "paidVnd": 10000000,
+          "inScope": true,
+          "overdue": true
+        },
+        {
+          "id": "cit",
+          "label": "Thuế TNDN",
+          "kind": "tax",
+          "amountVnd": 20000000,
+          "paidVnd": 0,
+          "inScope": true,
+          "overdue": false
+        },
+        {
+          "id": "land",
+          "label": "Tiền thuê đất",
+          "kind": "other",
+          "amountVnd": 12000000,
+          "paidVnd": 0,
+          "inScope": true,
+          "overdue": true
+        },
+        {
+          "id": "late",
+          "label": "Tiền chậm nộp",
+          "kind": "late",
+          "amountVnd": 1000000,
+          "paidVnd": 0,
+          "inScope": true,
+          "overdue": true
+        },
+        {
+          "id": "fine",
+          "label": "Tiền phạt quản lý thuế",
+          "kind": "fine",
+          "amountVnd": 3000000,
+          "paidVnd": 0,
+          "inScope": true,
+          "overdue": true
+        },
+        {
+          "id": "fine-other",
+          "label": "Phạt hành chính ngoài phạm vi quản lý thuế",
+          "kind": "fine",
+          "amountVnd": 5000000,
+          "paidVnd": 0,
+          "inScope": false,
+          "overdue": true
+        }
+      ],
+      "expectedDebtVnd": 46000000,
+      "variant": {
+        "id": "n-extend",
+        "kind": "valid_extension_not_due",
+        "rowId": "land",
+        "valueVnd": 0,
+        "expectedDebtVnd": 34000000
+      },
+      "refs": [
+        "lesson-08",
+        "answer-08",
+        "law-4-4",
+        "lesson-14"
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q01",
+      "type": "single_choice",
+      "prompt": "Thuê đất thuộc phạm vi Điều 38 khoản 1 điểm b là:",
+      "options": [
+        {
+          "id": "a",
+          "text": "thuế"
+        },
+        {
+          "id": "b",
+          "text": "khoản thu khác"
+        },
+        {
+          "id": "c",
+          "text": "tiền chậm nộp"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Thuê đất thuộc khoản thu khác theo dẫn chiếu tại khoản 2.",
+      "refs": [
+        "law-4-2",
+        "law-38"
+      ],
+      "critical": false
+    },
+    {
+      "id": "q02",
+      "type": "single_choice",
+      "prompt": "Thuế phải nộp 30 triệu, chưa nộp, chưa hết hạn:",
+      "options": [
+        {
+          "id": "a",
+          "text": "nợ 30"
+        },
+        {
+          "id": "b",
+          "text": "chưa là tiền thuế nợ theo khoản 4"
+        },
+        {
+          "id": "c",
+          "text": "miễn thuế"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Chưa hết thời hạn nộp hợp pháp nên chưa là tiền thuế nợ.",
+      "refs": [
+        "law-4-4"
+      ],
+      "critical": true
+    },
+    {
+      "id": "q03",
+      "type": "single_choice",
+      "prompt": "Đã hết hạn, chưa nộp tiền phạt do cơ quan quản lý thuế quản lý thu:",
+      "options": [
+        {
+          "id": "a",
+          "text": "có thể thuộc tiền thuế nợ"
+        },
+        {
+          "id": "b",
+          "text": "luôn nằm ngoài"
+        },
+        {
+          "id": "c",
+          "text": "là thuế GTGT"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Khoản 4 bao gồm tiền phạt do cơ quan quản lý thuế quản lý thu đã hết hạn và chưa nộp.",
+      "refs": [
+        "law-4-4"
+      ],
+      "critical": true
+    },
+    {
+      "id": "q04",
+      "type": "single_choice",
+      "prompt": "Phạt hành chính ngoài phạm vi cơ quan quản lý thuế đã hết hạn:",
+      "options": [
+        {
+          "id": "a",
+          "text": "tự động cộng"
+        },
+        {
+          "id": "b",
+          "text": "không cộng theo khoản 4"
+        },
+        {
+          "id": "c",
+          "text": "tự động xóa"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Ngoài phạm vi quản lý thu nên không cộng vào tiền thuế nợ theo khoản 4.",
+      "refs": [
+        "law-4-3",
+        "law-4-4"
+      ],
+      "critical": true
+    },
+    {
+      "id": "q05",
+      "type": "self_check",
+      "prompt": "Kể bốn loại khoản và ba cửa lọc, không nhìn tài liệu.",
+      "rubric": [
+        "Thuế, khoản thu khác, tiền chậm nộp, tiền phạt.",
+        "Thuộc phạm vi quản lý thu; hết hạn nộp hợp pháp; còn chưa nộp ngân sách."
+      ],
+      "explanation": "Chỉ tự chấm đạt nếu đủ cả hai nhóm ý, giải thích đúng điều kiện.",
+      "refs": [
+        "law-4-4",
+        "answer-09"
+      ],
+      "critical": true
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "fc01",
+      "front": "Tiền thuế nợ gồm gì?",
+      "back": "Thuế, khoản thu khác, tiền chậm nộp, tiền phạt do cơ quan quản lý thuế quản lý thu; chỉ phần còn chưa nộp ngân sách khi hết hạn theo quy định.",
+      "refs": [
+        "law-4-4"
+      ]
+    },
+    {
+      "id": "fc02",
+      "front": "Khoản 2 khác khoản 3 thế nào?",
+      "back": "Khác phạm vi cơ quan quản lý thu và điều dẫn chiếu: Điều 38 khoản 1 điểm b / Điều 39 khoản 6.",
+      "refs": [
+        "law-4-2",
+        "law-4-3"
+      ]
+    },
+    {
+      "id": "fc03",
+      "front": "Chưa hết hạn có tính vào tiền thuế nợ không?",
+      "back": "Không, nếu thời hạn nộp hợp pháp chưa hết.",
+      "refs": [
+        "law-4-4",
+        "lesson-14"
+      ]
+    }
+  ],
+  "review": {
+    "intervalDays": [
+      0,
+      1,
+      7,
+      30
+    ],
+    "passScore": 4,
+    "maxScore": 5,
+    "requireExplanation": true,
+    "blockOnCriticalError": true,
+    "practiceMax": 4,
+    "practicePass": 3,
+    "practiceRubric": [
+      "Tổng nợ 46 triệu.",
+      "Loại TNDN 20 triệu và phạt ngoài phạm vi 5 triệu đúng lý do.",
+      "Giải thích ba cửa và căn cứ khoản 4.",
+      "Biến thể 34 triệu vì gia hạn hợp lệ, không tự tính phát sinh."
+    ]
+  }
+}
+
+===== END FILE QLT-002/lesson.json =====

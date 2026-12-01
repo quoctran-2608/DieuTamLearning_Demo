@@ -1,0 +1,323 @@
+{
+  "schemaVersion": "1.0.0",
+  "courseId": "QLT108",
+  "title": "Luật Quản lý thuế 108",
+  "catalogVersion": "1.0.0",
+  "lessons": [
+    {
+      "id": "QLT-001",
+      "title": "Luật quản lý thuế quản lý ai, quản lý gì?",
+      "scope": "Điều 1–3",
+      "module": "A",
+      "order": 1,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-002",
+      "title": "Thuế, khoản thu khác và tiền thuế nợ",
+      "scope": "Điều 4 k.1–4",
+      "module": "A",
+      "order": 2,
+      "availability": "pilot_package",
+      "packagePath": "QLT-002/lesson.json"
+    },
+    {
+      "id": "QLT-003",
+      "title": "Trụ sở, mã số thuế, kỳ tính thuế và hồ sơ",
+      "scope": "Điều 4 k.6–9",
+      "module": "A",
+      "order": 3,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-004",
+      "title": "Dữ liệu thuế và thông tin người nộp thuế",
+      "scope": "Điều 4 k.5,15–16",
+      "module": "A",
+      "order": 4,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-005",
+      "title": "Hoàn thành nghĩa vụ, cưỡng chế và bất khả kháng",
+      "scope": "Điều 4 k.10,14,21",
+      "module": "A",
+      "order": 5,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-006",
+      "title": "Rủi ro thuế và quản lý tuân thủ",
+      "scope": "Điều 4 k.11–13",
+      "module": "A",
+      "order": 6,
+      "availability": "draft_source_only",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-007",
+      "title": "Quan hệ liên kết và giao dịch độc lập",
+      "scope": "Điều 4 k.17–20",
+      "module": "A",
+      "order": 7,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-008",
+      "title": "Bản đồ vòng đời nghĩa vụ thuế",
+      "scope": "Điều 5 k.1,2a,3",
+      "module": "A",
+      "order": 8,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-009",
+      "title": "Hỗ trợ, rủi ro, thông tin và hóa đơn",
+      "scope": "Điều 5 k.2b,c,d",
+      "module": "A",
+      "order": 9,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-010",
+      "title": "Kiểm tra, xử lý và hợp tác quốc tế",
+      "scope": "Điều 5 k.2đ,e",
+      "module": "A",
+      "order": 10,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-011",
+      "title": "Nguyên tắc quản lý thuế: nhìn bản chất giao dịch",
+      "scope": "Điều 6",
+      "module": "A",
+      "order": 11,
+      "availability": "draft_source_only",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-012",
+      "title": "Bảo mật, hành vi bị cấm và lực lượng quản lý thuế",
+      "scope": "Điều 7–9",
+      "module": "A",
+      "order": 12,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-013",
+      "title": "Đăng ký thuế và mã số thuế",
+      "scope": "Điều 10–11",
+      "module": "B",
+      "order": 13,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-014",
+      "title": "Khai, tính và khấu trừ thuế",
+      "scope": "Điều 12",
+      "module": "B",
+      "order": 14,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-015",
+      "title": "Thuế của hộ và cá nhân kinh doanh",
+      "scope": "Điều 13",
+      "module": "B",
+      "order": 15,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-016",
+      "title": "Nộp thuế, gia hạn và chậm nộp",
+      "scope": "Điều 14,16",
+      "module": "B",
+      "order": 16,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-017",
+      "title": "Nộp thừa và hoàn thuế",
+      "scope": "Điều 15,18",
+      "module": "B",
+      "order": 17,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-018",
+      "title": "Hoàn thành nghĩa vụ nộp thuế",
+      "scope": "Điều 17",
+      "module": "B",
+      "order": 18,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-019",
+      "title": "Miễn, giảm, không thu và không chịu thuế",
+      "scope": "Điều 19",
+      "module": "B",
+      "order": 19,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-020",
+      "title": "Khoanh nợ và xóa nợ",
+      "scope": "Điều 20–21",
+      "module": "B",
+      "order": 20,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-021",
+      "title": "Hóa đơn điện tử và chứng từ điện tử",
+      "scope": "Điều 26–27",
+      "module": "C",
+      "order": 21,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-022",
+      "title": "Quản lý rủi ro và tuân thủ trong thực tế",
+      "scope": "Điều 32–34",
+      "module": "C",
+      "order": 22,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-023",
+      "title": "Hệ thống thông tin và sự cố công nghệ",
+      "scope": "Điều 35–36",
+      "module": "C",
+      "order": 23,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-024",
+      "title": "Kiểm tra thuế và dấu hiệu trốn thuế",
+      "scope": "Điều 22–23",
+      "module": "D",
+      "order": 24,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-025",
+      "title": "Ấn định thuế và ấn định hàng xuất nhập khẩu",
+      "scope": "Điều 24–25",
+      "module": "D",
+      "order": 25,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-026",
+      "title": "Quyền và nghĩa vụ người nộp thuế",
+      "scope": "Điều 37",
+      "module": "D",
+      "order": 26,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-027",
+      "title": "Ai chịu trách nhiệm trong quản lý thuế?",
+      "scope": "Điều 38–40",
+      "module": "D",
+      "order": 27,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-028",
+      "title": "Nguyên tắc xử phạt và nhận diện vi phạm",
+      "scope": "Điều 44–45",
+      "module": "E",
+      "order": 28,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-029",
+      "title": "Vi phạm của bên liên quan và thẩm quyền xử phạt",
+      "scope": "Điều 46–47",
+      "module": "E",
+      "order": 29,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-030",
+      "title": "Cưỡng chế thi hành quyết định hành chính",
+      "scope": "Điều 48–50",
+      "module": "E",
+      "order": 30,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-031",
+      "title": "Khiếu nại, tố cáo, tranh chấp và khởi kiện",
+      "scope": "Điều 41–43",
+      "module": "E",
+      "order": 31,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-032",
+      "title": "Hợp tác quốc tế và nghĩa vụ xuyên biên giới",
+      "scope": "Điều 28–30",
+      "module": "F",
+      "order": 32,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-033",
+      "title": "MAP và APA: hai cơ chế khác nhau",
+      "scope": "Điều 31",
+      "module": "F",
+      "order": 33,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-034",
+      "title": "Điều 70a được bổ sung vào Luật Kế toán",
+      "scope": "Điều 51",
+      "module": "F",
+      "order": 34,
+      "availability": "planned",
+      "packagePath": null
+    },
+    {
+      "id": "QLT-035",
+      "title": "Hiệu lực và chuyển tiếp: chọn đúng luật theo thời điểm",
+      "scope": "Điều 52–53",
+      "module": "F",
+      "order": 35,
+      "availability": "planned",
+      "packagePath": null
+    }
+  ]
+}
