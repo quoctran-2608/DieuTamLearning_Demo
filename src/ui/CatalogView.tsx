@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, BookOpen, Search, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Clock, FileEdit, Search, X } from 'lucide-react';
 import type {
   CourseCatalog,
   LessonAvailability,
@@ -16,22 +16,30 @@ interface CatalogViewProps {
 
 const AVAILABILITY_META: Record<
   LessonAvailability,
-  { label: string; textClass: string; description: string }
+  {
+    label: string;
+    textClass: string;
+    numClass: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
 > = {
   pilot_package: {
-    label: 'Khả dụng (Pilot)',
+    label: 'Khả dụng (Mở học ngay)',
     textClass: 'text-ok font-semibold',
-    description: 'Đã có gói dữ liệu hợp lệ, mở học được ngay.',
+    numClass: 'bg-brand text-white',
+    icon: CheckCircle2,
   },
   draft_source_only: {
-    label: 'Đã có bài giảng, chưa đóng gói',
+    label: 'Đã có bài giảng gốc · Chưa đóng gói',
     textClass: 'text-warn font-semibold',
-    description: 'Bài gốc đã có nhưng chưa đóng gói JSON để học trong app.',
+    numClass: 'bg-warn-soft text-warn border border-warn-border',
+    icon: FileEdit,
   },
   planned: {
     label: 'Đang chuẩn bị',
     textClass: 'text-muted font-medium',
-    description: 'Thuộc lộ trình môn học, chưa có gói dữ liệu.',
+    numClass: 'bg-surface-subtle text-muted border border-line',
+    icon: Clock,
   },
 };
 
@@ -79,12 +87,12 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     selectedModule !== 'ALL' || selectedAvailability !== 'ALL' || query.trim() !== '';
 
   return (
-    <div className="space-y-6 max-w-[960px]">
+    <div className="space-y-6 max-w-[1000px]">
       <header className="space-y-2">
-        <div className="text-sm font-semibold text-brand">
-          Danh mục môn học · {catalog.courseId}
+        <div className="text-xs sm:text-sm font-semibold text-brand">
+          Lộ trình khóa học · {catalog.courseId}
         </div>
-        <h1 className="text-[24px] sm:text-[30px] font-bold leading-tight text-ink">
+        <h1 className="font-editorial text-[26px] sm:text-[34px] font-bold leading-tight text-ink">
           {catalog.title}
         </h1>
         <p className="text-sm sm:text-[15px] text-muted tabular-nums">
@@ -101,7 +109,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       </header>
 
       {/* Search & Filter Toolbar */}
-      <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5 space-y-4">
+      <section className="rounded-2xl border border-line bg-surface card-elevated p-4 sm:p-5 space-y-4">
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
@@ -120,14 +128,14 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               type="button"
               onClick={() => setQuery('')}
               aria-label="Xóa từ khóa tìm kiếm"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-line/40 hover:text-ink"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:bg-line/40 hover:text-ink"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Module filters A-F */}
           <div
             role="group"
@@ -138,10 +146,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               type="button"
               onClick={() => setSelectedModule('ALL')}
               aria-pressed={selectedModule === 'ALL'}
-              className={`min-h-[40px] rounded-xl px-3.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[44px] rounded-xl px-3.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 selectedModule === 'ALL'
                   ? 'bg-brand text-white'
-                  : 'border border-line bg-surface-subtle text-ink hover:bg-brand-soft/60'
+                  : 'border border-line bg-surface-subtle text-ink hover:border-brand/40 hover:text-brand'
               }`}
             >
               Tất cả phần
@@ -154,10 +162,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                   type="button"
                   onClick={() => setSelectedModule(mod)}
                   aria-pressed={active}
-                  className={`min-h-[40px] rounded-xl px-3.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[44px] rounded-xl px-3.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-brand text-white'
-                      : 'border border-line bg-surface-subtle text-ink hover:bg-brand-soft/60'
+                      : 'border border-line bg-surface-subtle text-ink hover:border-brand/40 hover:text-brand'
                   }`}
                 >
                   Phần {mod}
@@ -187,7 +195,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                   type="button"
                   onClick={() => setSelectedAvailability(opt.value)}
                   aria-pressed={active}
-                  className={`min-h-[40px] rounded-xl px-3 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[44px] rounded-xl px-3 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-ink text-white'
                       : 'border border-line bg-surface text-muted hover:text-ink hover:bg-surface-subtle'
@@ -235,11 +243,11 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           {groupedByModule.map((group) => (
             <section
               key={group.module}
-              className="rounded-2xl border border-line bg-surface overflow-hidden"
+              className="rounded-2xl border border-line bg-surface card-elevated overflow-hidden"
             >
               <div className="border-b border-line bg-surface-subtle px-5 py-3.5 flex items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-ink">Phần {group.module}</h2>
-                <span className="text-xs font-medium text-muted tabular-nums">
+                <span className="text-xs font-semibold text-muted tabular-nums">
                   {group.items.length} bài
                 </span>
               </div>
@@ -247,35 +255,51 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               <ul className="divide-y divide-line">
                 {group.items.map((entry) => {
                   const meta = AVAILABILITY_META[entry.availability];
+                  const StatusIcon = meta.icon;
                   const isOpenable =
                     entry.availability === 'pilot_package' && Boolean(lessons[entry.id]);
 
                   return (
                     <li
                       key={entry.id}
-                      className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                        isOpenable ? 'bg-brand-soft/20' : ''
+                      className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-colors ${
+                        isOpenable
+                          ? 'bg-brand-soft/30 hover:bg-brand-soft/45'
+                          : entry.availability === 'draft_source_only'
+                          ? 'bg-warn-soft/20'
+                          : 'bg-surface'
                       }`}
                     >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
-                          <span className="font-mono font-semibold text-brand tabular-nums">
-                            {String(entry.order).padStart(2, '0')}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-ink">{entry.id}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{entry.scope}</span>
-                        </div>
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <span
+                          className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-bold tabular-nums ${meta.numClass}`}
+                        >
+                          {String(entry.order).padStart(2, '0')}
+                        </span>
 
-                        <div className="text-base font-semibold text-ink leading-snug">
-                          {entry.title}
-                        </div>
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
+                            <span className="font-mono font-semibold text-ink">{entry.id}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{entry.scope}</span>
+                          </div>
 
-                        <div className={`text-xs ${meta.textClass}`}>{meta.label}</div>
+                          <div
+                            className={`text-[15.5px] leading-snug ${
+                              isOpenable ? 'font-bold text-ink' : 'font-semibold text-ink/85'
+                            }`}
+                          >
+                            {entry.title}
+                          </div>
+
+                          <div className={`inline-flex items-center gap-1.5 text-xs ${meta.textClass}`}>
+                            <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>{meta.label}</span>
+                          </div>
+                        </div>
                       </div>
 
-                      <div className="shrink-0">
+                      <div className="shrink-0 pl-11 sm:pl-0">
                         {isOpenable ? (
                           <button
                             type="button"
@@ -283,7 +307,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0"
                           >
                             <BookOpen className="h-4 w-4" aria-hidden="true" />
-                            <span>Mở bài học</span>
+                            <span>Vào học ngay</span>
                             <ArrowRight className="h-4 w-4" aria-hidden="true" />
                           </button>
                         ) : (

@@ -1,25 +1,28 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #183153;
-  --color-brand: #235EAA;
-  --color-brand-hover: #1B4B8A;
-  --color-brand-soft: #EAF1FB;
-  --color-ok: #176B4C;
-  --color-ok-soft: #E8F5EF;
-  --color-warn: #875500;
-  --color-warn-soft: #FEF7E6;
-  --color-warn-border: #F2DCAA;
-  --color-danger: #B32839;
-  --color-danger-soft: #FDECEF;
-  --color-canvas: #F4F7FB;
+  --color-ink: #0F2442;
+  --color-brand: #1D5CC6;
+  --color-brand-hover: #1649A1;
+  --color-brand-soft: #EDF4FF;
+  --color-ok: #11704F;
+  --color-ok-soft: #E8F7F0;
+  --color-ok-border: #BCE3D0;
+  --color-warn: #8C5300;
+  --color-warn-soft: #FFF8E8;
+  --color-warn-border: #F2D9A2;
+  --color-danger: #B42336;
+  --color-danger-soft: #FEF0F2;
+  --color-danger-border: #F6C5CC;
+  --color-canvas: #F6F8FC;
   --color-surface: #FFFFFF;
-  --color-surface-subtle: #F7F9FC;
-  --color-muted: #52637A;
-  --color-line: #DDE5EF;
+  --color-surface-subtle: #F2F6FC;
+  --color-muted: #4B5E78;
+  --color-line: #E1E8F2;
 
   --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-serif: "Lora", Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 @layer base {
@@ -28,7 +31,8 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 16px;
-    line-height: 1.625;
+    line-height: 1.65;
+    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -50,6 +54,16 @@
     outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.card-elevated {
+  box-shadow:
+    0 1px 2px rgba(15, 36, 66, 0.04),
+    0 10px 28px -16px rgba(15, 36, 66, 0.12);
 }
 
 .tabular-nums {

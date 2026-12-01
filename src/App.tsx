@@ -588,6 +588,7 @@ export default function App() {
           recordsByLessonId={recordsByLessonId}
           firstAvailableEntry={firstAvailableEntry}
           onOpenLesson={(id) => handleOpenLesson(id, 'bai-giang')}
+          onOpenLessonTab={(id, tab) => handleOpenLesson(id, tab)}
           onNavigateCatalog={handleNavigateCourse}
           onNavigateReview={() => requestNavigate({ name: 'review' })}
         />
@@ -745,7 +746,7 @@ export default function App() {
 
       {/* Compact Top Bar for Mobile (<768px) and Tablet (768px-1199px); Desktop uses left rail */}
       <header className="xl:hidden sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-[52px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -759,16 +760,21 @@ export default function App() {
             <button
               type="button"
               onClick={() => requestNavigate({ name: 'home' })}
-              className="text-left text-base sm:text-lg font-extrabold tracking-tight whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 text-left text-[15px] sm:text-base font-extrabold tracking-tight whitespace-nowrap shrink-0"
             >
-              <span className="text-ink">DIỆU TÂM</span>{' '}
-              <span className="text-brand">LEARNING</span>
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-brand text-white">
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span>
+                <span className="text-ink">DIỆU TÂM</span>{' '}
+                <span className="text-brand">LEARNING</span>
+              </span>
             </button>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
             <span className="text-xs font-semibold text-warn whitespace-nowrap">
-              Thử nghiệm nội bộ
+              Pilot nội bộ
             </span>
           </div>
         </div>
@@ -839,19 +845,26 @@ export default function App() {
       <div className="mx-auto flex w-full max-w-[1440px] flex-1">
         <aside
           aria-label="Thanh điều hướng chính"
-          className="hidden xl:flex w-[248px] shrink-0 flex-col border-r border-line bg-surface/65 px-4 py-6 sticky top-0 h-dvh"
+          className="hidden xl:flex w-[252px] shrink-0 flex-col border-r border-line bg-surface px-4 py-6 sticky top-0 h-dvh"
         >
           <div className="px-2 pb-5 border-b border-line">
             <button
               type="button"
               onClick={() => requestNavigate({ name: 'home' })}
-              className="text-left block w-full"
+              className="flex items-center gap-2.5 text-left w-full"
             >
-              <div className="text-[17px] font-extrabold tracking-tight whitespace-nowrap">
-                <span className="text-ink">DIỆU TÂM</span>{' '}
-                <span className="text-brand">LEARNING</span>
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-xs">
+                <BookOpen className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[15.5px] font-extrabold tracking-tight whitespace-nowrap leading-tight">
+                  <span className="text-ink">DIỆU TÂM</span>{' '}
+                  <span className="text-brand">LEARNING</span>
+                </div>
+                <div className="mt-0.5 text-[11.5px] text-muted truncate">
+                  Học để hiểu — Hiểu để làm
+                </div>
               </div>
-              <div className="mt-0.5 text-xs text-muted">Học để hiểu — Hiểu để làm</div>
             </button>
           </div>
 
@@ -867,7 +880,7 @@ export default function App() {
                   className={`flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-colors whitespace-nowrap ${
                     item.active
                       ? 'bg-brand-soft text-brand'
-                      : 'text-ink hover:bg-surface hover:text-brand'
+                      : 'text-ink hover:bg-surface-subtle hover:text-brand'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />

@@ -90,7 +90,7 @@ export const LessonFlashcardTab: React.FC<LessonFlashcardTabProps> = ({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-line bg-surface p-5 sm:p-7 space-y-6">
+      <section className="rounded-2xl border border-line bg-surface card-elevated p-5 sm:p-7 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="text-xs font-semibold text-brand">

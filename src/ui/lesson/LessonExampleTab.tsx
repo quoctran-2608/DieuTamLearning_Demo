@@ -133,7 +133,7 @@ const WorkedExampleCard: React.FC<{
   }, [evaluation.rows]);
 
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5 sm:p-7 space-y-6">
+    <section className="rounded-2xl border border-line bg-surface card-elevated p-5 sm:p-7 space-y-6">
       <div className="space-y-2">
         <div className="text-xs font-semibold text-brand">Ví dụ minh họa tương tác (VND nguyên)</div>
         <h2 className="text-xl sm:text-2xl font-bold text-ink">{exampleCase.title}</h2>
